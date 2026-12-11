@@ -91,6 +91,7 @@ a = Analysis(
         'war3_new_equipment_catalog',
         'war3_new_equipment_ui',
         'war3_hero_skill_catalog',
+        'war3_3_catalog_translations',
         'war3_hero_skill_ui',
         'war3_gamecache_fields',
         'war3_archive_fields_ui',

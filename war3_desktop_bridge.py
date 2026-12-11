@@ -9,7 +9,7 @@ import threading
 import inspect
 from contextlib import contextmanager
 from contextvars import ContextVar
-from functools import wraps
+from functools import lru_cache, wraps
 from pathlib import Path
 from typing import Any, Callable
 
@@ -79,12 +79,42 @@ def search_equipment(query: str, entries=EQUIPMENT):
         row['code'] + ' ' + row['name'] + ' ' + row['description']).casefold() for term in terms))
 
 from war3_hero_skill_catalog import HEROES, SKILLS
+from war3_3_catalog_translations import (EQUIPMENT as EQUIPMENT_TEXT, HEROES as HERO_TEXT, SKILLS as SKILL_TEXT,
+                                         TALENTS as TALENT_TEXT)
 
 ALL_HEROES = '全部角色'
 
+
+@lru_cache(maxsize=None)
+def localized_equipment(language: str):
+    """3.0 equipment rows with the game's own name and tooltip in `language`; Chinese otherwise."""
+    texts = EQUIPMENT_TEXT.get(language)
+    return EQUIPMENT if texts is None else tuple({**row, **texts.get(row['code'], {})} for row in EQUIPMENT)
+
+
+@lru_cache(maxsize=None)
+def localized_skills(language: str):
+    """3.0 hero skill rows with hero name, skill name and tooltip in `language`; Chinese otherwise."""
+    texts, heroes = SKILL_TEXT.get(language), HERO_TEXT.get(language)
+    if texts is None:
+        return SKILLS
+    return tuple({**row, 'hero': heroes.get(row['unit_code'], row['hero']), **texts.get(row['code'], {})} for row in SKILLS)
+
+
+def hero_unit_code(hero: str) -> str:
+    """Unit code of a hero given by unit code or by its name in any catalog language; '' for all heroes."""
+    if not hero or hero == ALL_HEROES:
+        return ''
+    for code, name in HEROES:
+        if hero in (code, name) or any(names.get(code) == hero for names in HERO_TEXT.values()):
+            return code
+    return hero
+
+
 def search_skills(query: str, hero: str = '', entries=SKILLS):
     terms = query.casefold().split()
-    return tuple(row for row in entries if (not hero or hero == ALL_HEROES or row['hero'] == hero) and
+    unit = hero_unit_code(hero)
+    return tuple(row for row in entries if (not unit or row['unit_code'] == unit) and
                  all(term in (row['hero'] + ' ' + row['unit_code'] + ' ' +
                               row['name'] + ' ' + row['code'] + ' ' +
                               row['description']).casefold() for term in terms))
@@ -783,6 +813,7 @@ class DesktopBridgeApi:
                                       for name, record in plans.items() if 'backpack' in record},
             'currentLoadoutChoice': choice,
             'talentChoices': list(getattr(self.port.value('extension_talent_choice_box'), 'values', ())),
+            'talentNames': TALENT_TEXT.get(self.port.value('ui_language')['code'], TALENT_TEXT['en']),
             'loadoutWarnings': {key: value for key, value in (self.port.value('state').get('extension_snapshot') or {}).items()
                                 if key in ('loadout_charge_mismatches', 'loadout_postcondition_warning', 'loadout_talents', 'loadout_talent_summary', 'talent_display_warning')},
         }
@@ -1366,7 +1397,7 @@ class DesktopBridgeApi:
 
 
     def search_3_equipment(self, query: str = "") -> dict[str, Any]:
-        matches = search_equipment(query)
+        matches = search_equipment(query, localized_equipment(self.port.value('ui_language')['code']))
         rows = [
             {"name": row["name"], "code": row["code"], "description": row["description"]}
             for row in matches[:200]
@@ -1378,14 +1409,18 @@ class DesktopBridgeApi:
         }
 
     def search_3_hero_skills(self, hero: str = "", query: str = "") -> dict[str, Any]:
-        matches = search_skills(query, hero)
+        language = self.port.value('ui_language')['code']
+        matches = search_skills(query, hero, localized_skills(language))
         rows = [
-            {"hero": row["hero"], "name": row["name"], "code": row["code"], "levels": row["levels"], "description": row["description"]}
+            {"hero": row["hero"], "unitCode": row["unit_code"], "name": row["name"], "code": row["code"],
+             "levels": row["levels"], "description": row["description"]}
             for row in matches[:200]
         ]
-        hero_names = ["全部角色"] + [name for _, name in HEROES]
+        names = HERO_TEXT.get(language, {})
+        hero_options = [{"code": code, "name": names.get(code, name)} for code, name in HEROES]
         return {
-            "heroes": hero_names,
+            "heroes": [ALL_HEROES] + [option["name"] for option in hero_options],
+            "heroOptions": hero_options,
             "totalCount": len(SKILLS),
             "matchCount": len(matches),
             "rows": rows,

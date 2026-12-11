@@ -189,6 +189,8 @@ export interface ExtensionsSnapshot {
   loadoutNames?: string[];
   currentLoadoutChoice?: string;
   talentChoices?: string[];
+  /** Names and tooltips of the official talent choices in the interface language, by rawcode. */
+  talentNames?: Record<string, { name: string; description: string }>;
   selectedTalentIid?: string;
   currentTalentChoice?: string;
   loadoutWarnings?: Record<string, unknown>;
@@ -246,14 +248,23 @@ export interface Equipment3SearchData {
 
 export interface HeroSkillRow {
   hero: string;
+  /** Unit code of the hero; stable across interface languages. */
+  unitCode?: string;
   name: string;
   code: string;
   levels: string;
   description: string;
 }
 
+/** A hero of the 3.0 skill catalog: filter value (unit code) and name in the interface language. */
+export interface HeroOption {
+  code: string;
+  name: string;
+}
+
 export interface HeroSkillsSearchData {
   heroes: string[];
+  heroOptions?: HeroOption[];
   totalCount: number;
   matchCount: number;
   rows: HeroSkillRow[];

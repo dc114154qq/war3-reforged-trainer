@@ -6,7 +6,7 @@ import logging
 from contextlib import nullcontext
 from typing import Any, Callable
 from war3_view_contract import ViewPort, ViewControl
-from war3_ui_i18n import detect_ui_language, translate_ui_text
+from war3_ui_i18n import detect_ui_language, localize_display_text, translate_ui_text
 
 
 class ObservableVar:
@@ -426,15 +426,19 @@ class WebStateViewPort:
             @staticmethod
             def showinfo(title, message, **kwargs):
                 port.value('status').set(str(message))
+            # The page shows a notice's title and message as they come; translate them here.
             @staticmethod
             def showwarning(title, message, **kwargs):
+                language = ui_lang["code"]
                 port.value('status').set(str(message))
-                port.publish_error(str(message),str(title))
+                port.publish_error(localize_display_text(message, language), localize_display_text(title, language))
             @staticmethod
             def showerror(title, message, **kwargs):
+                language = ui_lang["code"]
                 port.dialog_error = str(message)
                 port.value('status').set(str(message))
-                port.dialog_notice=port.publish_error(str(message),str(title))
+                port.dialog_notice=port.publish_error(localize_display_text(message, language),
+                                                      localize_display_text(title, language))
             @staticmethod
             def askyesno(title, message, **kwargs):
                 accepted = bool(port.window and port.window.create_confirmation_dialog(str(title), str(message)))

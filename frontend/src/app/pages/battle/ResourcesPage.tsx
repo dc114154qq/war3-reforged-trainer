@@ -159,7 +159,7 @@ export default function ResourcesPage() {
             { key: 'food', label: t('人口'), width: '80px' },
             { key: 'gold_address', label: t('金币地址'), width: '112px', mono: true },
             { key: 'lumber_address', label: t('木材地址'), width: '112px', mono: true },
-            { key: 'source', label: t('来源'), width: 'minmax(120px, 1.2fr)', render: g => <span className={s.dim}>{g.source}</span> },
+            { key: 'source', label: t('来源'), width: 'minmax(120px, 1.2fr)', render: g => <span className={s.dim}>{t(g.source)}</span> },
           ]}
         />
       </Section>

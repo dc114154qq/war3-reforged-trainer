@@ -4,6 +4,7 @@ from pathlib import Path
 import os, queue, threading, tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from war3_ui_services import get_ui_services
+from war3_ui_i18n import ui_text_choice
 
 
 class ExtensionDefinitionPanel(ttk.Frame):
@@ -30,10 +31,10 @@ class ExtensionDefinitionPanel(ttk.Frame):
             self.help.configure(wraplength=max(100,width-self.button.winfo_reqwidth()-16))
 
     def refresh_language(self):
-        english=self.get_language()=='en'
-        self.button.configure(text='Add backpack definitions…' if english else '补齐战役／地图背包定义')
-        self.help.configure(text=('If adding a backpack reports missing definitions, choose a campaign or map here. A new copy is created.'
-                                  if english else '添加背包提示“背包装备未定义”时，点此选择战役或地图补齐定义，生成一份新副本。'))
+        language=self.get_language()
+        self.button.configure(text=ui_text_choice(language,'补齐战役／地图背包定义','Add backpack definitions…'))
+        self.help.configure(text=ui_text_choice(language,'添加背包提示“背包装备未定义”时，点此选择战役或地图补齐定义，生成一份新副本。',
+                                                'If adding a backpack reports missing definitions, choose a campaign or map here. A new copy is created.'))
         self._layout()
         if self.dialog is not None and self.dialog.winfo_exists():self.dialog.refresh_language()
 
@@ -134,13 +135,13 @@ class DefinitionDialog(tk.Toplevel):
         self.canvas.configure(scrollregion=self.canvas.bbox('all'))
 
     def refresh_language(self):
-        english=self.panel.get_language()=='en'
-        self.title('Add 3.0 backpack definitions' if english else '为战役／地图补齐 3.0 背包定义')
-        for widget,zh,en in self._texts:widget.configure(text=en if english else zh)
-        self.status.configure(text=self.status_message[1 if english else 0]);self._wrap()
+        language=self.panel.get_language()
+        self.title(ui_text_choice(language,'为战役／地图补齐 3.0 背包定义','Add 3.0 backpack definitions'))
+        for widget,zh,en in self._texts:widget.configure(text=ui_text_choice(language,zh,en))
+        self.status.configure(text=ui_text_choice(language,*self.status_message));self._wrap()
 
     def say(self,zh,en):
-        self.status_message=(zh,en);self.status.configure(text=en if self.panel.get_language()=='en' else zh)
+        self.status_message=(zh,en);self.status.configure(text=ui_text_choice(self.panel.get_language(),zh,en))
 
     def choose_file(self):
         path=filedialog.askopenfilename(parent=self,filetypes=[('Warcraft III','*.w3n *.w3x *.w3m'),('All files','*.*')])
@@ -195,10 +196,10 @@ class DefinitionDialog(tk.Toplevel):
             else:
                 from war3_error_messages import format_error
                 path=getattr(value,'diagnostic_log_path','')
-                self._set(self.output,('处理日志：\n' if self.panel.get_language()=='zh' else 'Processing log:\n')+path if path else '')
+                self._set(self.output,ui_text_choice(self.panel.get_language(),'处理日志：\n','Processing log:\n')+path if path else '')
                 self.say('本次处理已停止，未输出战役副本。','Processing stopped. No campaign copy was produced.')
                 if not self.panel.is_closing() and not self.close_after:
-                    messagebox.showerror('错误' if self.panel.get_language()=='zh' else 'Error',
+                    messagebox.showerror(ui_text_choice(self.panel.get_language(),'错误','Error'),
                                          format_error(value,self.panel.get_language()),parent=self)
             if self.close_after or self.panel.is_closing():self.destroy();return
         if self.winfo_exists():self.after(100,self.poll)
@@ -212,7 +213,7 @@ class DefinitionDialog(tk.Toplevel):
         try:os.startfile(str(Path(self.result.output).parent))
         except OSError as exc:
             from war3_error_messages import format_error
-            messagebox.showerror('错误' if self.panel.get_language()=='zh' else 'Error',
+            messagebox.showerror(ui_text_choice(self.panel.get_language(),'错误','Error'),
                                  format_error(exc,self.panel.get_language()),parent=self)
 
     def close_clicked(self):

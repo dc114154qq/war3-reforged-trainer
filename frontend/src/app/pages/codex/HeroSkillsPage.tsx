@@ -2,7 +2,7 @@ import { useViewState, optionalText } from '../../state/viewMemory'
 import { useState } from 'react'
 import { Button, Select, TextField, announce } from '../../../ds'
 import { api } from '../../../lib/api'
-import type { HeroSkillRow } from '../../../lib/types'
+import type { HeroOption, HeroSkillRow } from '../../../lib/types'
 import { useCommandCard } from '../../state/commands'
 import { useSystem } from '../../state/system'
 import { fill, useT } from '../../i18n'
@@ -17,18 +17,22 @@ export default function HeroSkillsPage() {
   const t = useT()
   const connected = useSystem(st => st.status.connected)
   const [hero, setHero] = useViewState('hero-skills.hero', '')
-  const [heroes, setHeroes] = useState<string[]>([])
+  const [heroes, setHeroes] = useState<HeroOption[]>([])
   const [query, setQuery] = useViewState('hero-skills.query', '')
   const [selected, setSelected] = useViewState<string | null>('hero-skills.selected', null, optionalText)
   const settled = useDebounced(query)
   const { data, loading } = useSearch(async () => {
     const result = await api.search3HeroSkills(hero, settled)
-    // The backend's list starts with its own "all heroes" entry (全部角色); the empty option covers it.
-    if (result?.heroes?.length) setHeroes(h => (h.length ? h : result.heroes.filter(name => name !== ALL_HEROES)))
+    // Hero names follow the interface language, so the list is refreshed with every result. Older
+    // backends only send names, starting with their own "all heroes" entry (全部角色), which the
+    // empty option covers.
+    const options = result?.heroOptions
+      ?? result?.heroes?.filter(name => name !== ALL_HEROES).map(name => ({ code: name, name }))
+    if (options?.length) setHeroes(options)
     return result
   }, [hero, settled])
   const rows = data?.rows ?? []
-  const keyOf = (r: HeroSkillRow) => `${r.hero}:${r.code}`
+  const keyOf = (r: HeroSkillRow) => `${r.unitCode ?? r.hero}:${r.code}`
   const entry = rows.find(r => keyOf(r) === selected) ?? null
 
   const add = async (row: HeroSkillRow) => {
@@ -50,7 +54,7 @@ export default function HeroSkillsPage() {
           className={s.hero}
           value={hero}
           onChange={e => { setHero(e.target.value); setSelected(null) }}
-          options={[{ value: '', label: t('全部英雄') }, ...heroes.map(h => ({ value: h, label: h }))]}
+          options={[{ value: '', label: t('全部英雄') }, ...heroes.map(h => ({ value: h.code, label: h.name }))]}
         />
         <TextField
           variant="search"

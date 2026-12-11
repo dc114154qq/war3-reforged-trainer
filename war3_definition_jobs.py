@@ -82,7 +82,7 @@ class DefinitionJobs:
                             self.job['notificationError'] = str(notification_error)
 
         def worker():
-            from war3_error_messages import format_error
+            from war3_error_messages import error_texts, format_error
             last_payload = None
             try:
                 for file_index, source in enumerate(paths):
@@ -111,6 +111,7 @@ class DefinitionJobs:
                         with self.lock:
                             stopped = cancel.is_set()
                             item.update(status='cancelled' if stopped else 'failed', error=format_error(exc),
+                                errorTexts=error_texts(exc),
                                 logPath=str(getattr(exc, 'diagnostic_log_path', '')) or item['logPath'])
                             self.job['logPath'] = item['logPath']
                             if not stopped:
@@ -141,17 +142,19 @@ class DefinitionJobs:
                         job['result'] = last_payload
                     else:
                         job['error'] = job['files'][0]['error']
+                        job['errorTexts'] = job['files'][0].get('errorTexts')
                 if batch and failed:
                     # One summary popup; per-file errors stay in the results
                     # and cannot interrupt the remaining queue.
                     exc = RuntimeError(message)
-                    exc.user_details = [dict(scope='补齐背包定义',file=item['source'],message=item['error'])
+                    exc.user_details = [dict(scope='补齐背包定义',file=item['source'],message=item['error'],
+                                             messageTexts=item.get('errorTexts'))
                                         for item in job['files'] if item['status']=='failed']
                     notify(exc)
             except Exception as exc:
                 with self.lock:
                     if self.job['jobId'] == job_id:
-                        self.job.update(status='failed', error=format_error(exc))
+                        self.job.update(status='failed', error=format_error(exc), errorTexts=error_texts(exc))
                 notify(exc)
             finally:
                 with self.lock:

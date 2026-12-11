@@ -55,10 +55,10 @@ def restore_backpack(host, initial, equipment_result, saved, name):
     if not remaining:
         return dict(equipment_result, loadout_backpack=report)
 
-    def skip(entry, reason, reason_en, **details):
+    def skip(entry, reason, reason_en, reason_fr, **details):
         slot, code, quantity = entry
         report['skipped'].append(dict(slot=slot, rawcode=code, quantity=quantity,
-            reason=reason, reason_en=reason_en, **details))
+            reason=reason, reason_en=reason_en, reason_fr=reason_fr, **details))
 
     equipment = equipment_result['equipment']
     guard = _Guard(host, equipment_result)
@@ -69,7 +69,7 @@ def restore_backpack(host, initial, equipment_result, saved, name):
             _, code, quantity = entry
             if len(inventory) == BAG_SLOTS:
                 for rest in remaining[index:]:
-                    skip(rest, '扩展背包已满', 'The extended backpack is full')
+                    skip(rest, '扩展背包已满', 'The extended backpack is full', 'Le sac à dos étendu est plein')
                 break
             try:
                 # Fresh snapshots around writes also verify that a pickup or
@@ -85,7 +85,8 @@ def restore_backpack(host, initial, equipment_result, saved, name):
                 observed = _bag_items(added)
                 if added.get('operation_skipped') and observed == inventory:
                     reason = added['operation_skipped']['reason']
-                    skip(entry, reason, 'This quest or protected legacy item cannot be transferred safely')
+                    skip(entry, reason, 'This quest or protected legacy item cannot be transferred safely',
+                         'Cet objet de quête ou objet ancien protégé ne peut pas être transféré sans risque')
                     continue
                 inventory_changed = True
                 fresh = set(observed) - inventory.keys()
@@ -109,15 +110,15 @@ def restore_backpack(host, initial, equipment_result, saved, name):
                     charges=quantity, item_handle=handle)
             except Exception as exc:
                 reason = describe_error(exc)
-                reason_en = describe_error(exc, 'en')
                 if reason['category'] == 'classic_inventory_full' or (
                         reason['operation'] == 'item_safety' and reason['business_error'] == 411):
-                    skip(entry, reason['reason'], reason_en['reason'])
+                    skip(entry, reason['reason'], reason['reason_en'], reason['reason_fr'])
                     continue
                 skip(entry, reason['reason'] if reason['reason_confirmed'] else str(exc),
-                     reason_en['reason'], execution_report=getattr(exc, 'report', None))
+                     reason['reason_en'], reason['reason_fr'], execution_report=getattr(exc, 'report', None))
                 for rest in remaining[index+1:]:
-                    skip(rest, '上一个物品的结果需要核对，本次未处理', 'Refresh to check the previous item before retrying')
+                    skip(rest, '上一个物品的结果需要核对，本次未处理', 'Refresh to check the previous item before retrying',
+                         'Actualisez pour vérifier l’objet précédent avant de réessayer')
                 runtime.record('backpack_restore_interrupted', report=report)
                 inventory_changed = True
                 break

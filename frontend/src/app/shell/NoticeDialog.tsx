@@ -70,7 +70,7 @@ export function NoticeDialog() {
             </section>
           )}
           {notice.logPath && (notice.diagnosis || !notice.message.includes(notice.logPath)) && (
-            <p className={s.log}>{t('诊断日志')}：<span className={s.path}>{notice.logPath}</span></p>
+            <p className={s.log}>{t('诊断日志：')}{' '}<span className={s.path}>{notice.logPath}</span></p>
           )}
           {notice.diagnosis?.logSaveFailed && <p className={s.reason}>{t('诊断日志未能保存，请检查日志目录。')}</p>}
           {copyFailed && <p role="alert" className={s.reason}>{t('无法写入剪贴板。可选中文字后按 Ctrl+C。')}</p>}

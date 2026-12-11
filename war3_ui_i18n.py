@@ -3,12 +3,13 @@
 
 from __future__ import annotations
 
+import re
 import ctypes
 import locale
 import sys
 
 
-SUPPORTED_UI_LANGUAGES = ("zh", "en")
+SUPPORTED_UI_LANGUAGES = ("zh", "en", "fr")
 
 
 def detect_ui_language(locale_name: str | None = None) -> str:
@@ -31,7 +32,12 @@ def detect_ui_language(locale_name: str | None = None) -> str:
         except (ValueError, TypeError):
             locale_name = None
     normalized = (locale_name or "").replace("_", "-").lower()
-    return "zh" if normalized.startswith("zh") else "en"
+    if normalized.startswith("zh"):
+        return "zh"
+    # Windows names French locales fr-FR, fr-CA…; the C runtime may report French_France.
+    if normalized.startswith("fr"):
+        return "fr"
+    return "en"
 
 
 _EN_TRANSLATIONS = {
@@ -1907,22 +1913,1115 @@ _EN_TRANSLATIONS.update({
         'Write the unit type ID separately, then read the unit again before editing other fields.',
 })
 
+def _talent_tree_names(language: str = "en") -> dict[str, str]:
+    """Labels of the official talent trees and backpacks in English or French, from the game's own hero names."""
+    from war3_3_catalog_translations import TALENT_TREES
+    from war3_3_extension_catalog import OFFICIAL_BACKPACKS, TALENT_CONTROLLERS
+
+    english = TALENT_TREES[language]
+    names = {name: english[code] for code, (name, _tiers) in TALENT_CONTROLLERS.items() if code in english}
+    # Backpack choices read "<hero> (<item code>)" and are matched whole by the frontend.
+    names.update({f"{name} ({item})": f"{english[code]} ({item})"
+                  for item, (name, code) in OFFICIAL_BACKPACKS.items() if code in english})
+    return names
+
+
+_EN_TRANSLATIONS.update(_talent_tree_names())
+
+# Hero field labels of the save-extraction and live-hero tables.
+_EN_TRANSLATIONS.update(
+    {
+        '致命一击几率%': 'Critical strike chance %',
+        '法术暴击几率%': 'Spell critical strike chance %',
+        '技能速度': 'Ability speed',
+        '技能速度%': 'Ability speed %',
+        '技能增强': 'Ability amplification',
+        '技能增强%': 'Ability amplification %',
+        '生命窃取%': 'Life steal %',
+        '技能汲取': 'Spell vamp',
+        '技能汲取%': 'Spell vamp %',
+        '斗志': 'Resolve',
+        '斗志%': 'Resolve %',
+        '魔法抗性%': 'Magic resistance %',
+        'HP-当前值': 'Current HP',
+        'MP-当前值': 'Current mana',
+        '坐标-X': 'Position X',
+        '坐标-Y': 'Position Y',
+        '保存等级': 'Saved level',
+        '经验': 'Experience',
+        '未用技能点': 'Unspent skill points',
+        '基础力量': 'Base strength',
+        '基础敏捷': 'Base agility',
+        '基础智力': 'Base intelligence',
+        '力量加成': 'Strength bonus',
+        '敏捷加成': 'Agility bonus',
+        '智力加成': 'Intelligence bonus',
+        '生命增量': 'Life increment',
+        '法力增量': 'Mana increment',
+        '护甲增量': 'Armor increment',
+        '保存的敏捷攻速增量': 'Saved attack speed gain from agility',
+        '当前游戏中选中英雄': 'Hero selected in the current game',
+        '经典物品栏': 'Classic inventory',
+        '扩展背包／装备／天赋': 'Expanded bag / equipment / talents',
+        '扩展背包': 'Expanded bag',
+        '装备栏': 'Equipment slot',
+        '保存物品栏': 'Saved inventory',
+        '当前英雄': 'Current hero',
+        '戒指 2': 'Ring 2',
+        '力量': 'Strength',
+        '敏捷': 'Agility',
+        '智力': 'Intelligence',
+        '加速/恢复游戏': 'Speed up / restore game speed',
+        '生命值恢复': 'Health regeneration',
+        '法力恢复': 'Mana regeneration',
+        '实际攻速': 'Effective attack speed',
+        '暴击伤害%': 'Critical damage %',
+        '法术暴击伤害%': 'Spell critical damage %',
+        # Unit field categories
+        '战斗': 'Combat',
+        '外观': 'Art',
+        '文本': 'Text',
+        '路径': 'Path',
+        '音效': 'Sound',
+        '其他': 'Other',
+        '攻击 1': 'Attack 1',
+        '攻击 2': 'Attack 2',
+    }
+)
+
+# Messages of the exceptions the backend raises, shown in error dialogs.
+# tools/check_ui_i18n_fr.py checks that each one has an exact entry.
+_EN_TRANSLATIONS.update({
+    '当前适配包的单位类型代码布局不完整': 'The current adapter package has an incomplete unit type code layout',
+    '目标能力不是原生天赋控制器': 'The target ability is not a native talent controller',
+    '自定义天赋定义与控制器代码不匹配': 'The custom talent definition does not match the controller code',
+    '自定义天赋层数超出原生六层范围': 'The custom talent tier count exceeds the native six tiers',
+    '自定义天赋定义在读取期间变化，请重新读取': 'The custom talent definition changed while it was read; read it again',
+    '自定义天赋选项已经变化，请重新读取': 'The custom talent options have changed; read them again',
+    '天赋控制器点数或选择记录未通过校验': 'The talent controller points or choice records failed validation',
+    '天赋点数已变化，请重新读取后再加点': 'Talent points have changed; read them again before spending points',
+    '加点前天赋状态发生变化，请重新读取': 'The talent state changed before points were spent; read it again',
+    '加点前自定义天赋定义已变化': 'The custom talent definition changed before points were spent',
+    '加点前天赋选择记录发生变化，请重新读取': 'The talent choice records changed before points were spent; read them again',
+    '天赋加点后的点数或选择记录读回不一致，请先重新读取，勿重复加点': 'The talent points or choice records read back after spending do not match; read them again first and do not spend points twice',
+    '自定义天赋定义指针越界': 'The custom talent definition pointer is out of bounds',
+    '自定义天赋定义读取不完整': 'The custom talent definition was not fully read',
+    '自定义天赋控制器身份已变化': 'The custom talent controller identity has changed',
+    '自定义天赋层数组容量异常': 'The custom talent tier array has an invalid capacity',
+    '自定义天赋每层选项数量异常': 'A custom talent tier has an invalid option count',
+    '自定义天赋同层选项重复': 'A custom talent tier contains duplicate options',
+    '天赋控制器身份已经变化，本次未继续加点': 'The talent controller identity has changed; no more points were spent',
+    '自定义天赋选项数组容量异常': 'The custom talent option array has an invalid capacity',
+    '自定义天赋选项代码异常': 'A custom talent option code is invalid',
+    '当前资源组已经切换，请确认要锁定的玩家后重试。': 'The current resource group has changed. Confirm the player to lock, then try again.',
+    '请选择要锁定的金币、木材、当前人口或人口上限。': 'Choose gold, lumber, current food or food limit to lock.',
+    '锁定项缺少有效的资源组，请删除后重新锁定。': 'This lock has no valid resource group. Delete it and lock again.',
+    '该资源锁定项的字段无效，请删除后重新锁定。': 'This resource lock has an invalid field. Delete it and lock again.',
+    '天赋选项已变化，请重新选择天赋层': 'The talent options have changed; choose the talent tier again',
+    '游戏没有返回天赋图标组件的已安装状态，无法确认图标刷新完成。': 'The game did not report the installed state of the talent icon component, so the icon refresh could not be confirmed.',
+    '天赋恢复后状态需重新读取': 'Read the talent state again after the restore',
+    '请选择 1 到 1000 个战役或地图文件。': 'Select 1 to 1000 campaign or map files.',
+    '文件路径不能为空。': 'The file path cannot be empty.',
+    '正在处理地图文件，请等待完成或先停止。': 'Map files are being processed. Wait for completion or stop first.',
+    '这次处理记录已更新，请重新打开处理窗口。': 'This processing record has been updated. Reopen the processing window.',
+    '所选语言不受支持，请选择简体中文、英语或法语。': 'The selected language is not supported. Choose Simplified Chinese, English or French.',
+    '找不到要设置的快捷键，请刷新全局快捷键列表。': 'The shortcut to set was not found. Refresh the global shortcut list.',
+    '此快捷键的参数设置已失效，请刷新全局快捷键列表。': 'The parameters of this shortcut are no longer valid. Refresh the global shortcut list.',
+    '找不到要执行的快捷键功能，请刷新全局快捷键列表。': 'The shortcut function to run was not found. Refresh the global shortcut list.',
+    '资源组已变化，请重新读取': 'The resource group has changed; read it again',
+    '请在修改器桌面窗口内选择文件。': 'Choose the file in the trainer’s desktop window.',
+    '请在修改器桌面窗口内选择文件夹。': 'Choose the folder in the trainer’s desktop window.',
+    '参数已变化，请重新打开此页面。': 'The parameters have changed. Reopen this page.',
+    '参数不能超过 128 个字符': 'Parameters cannot exceed 128 characters',
+    '请选择 CSV 或 JSON 导出格式。': 'Choose the CSV or JSON export format.',
+    '此资料分类不可用，请从单位、物品、技能或科技中重新选择。': 'This data category is not available. Choose units, items, abilities or upgrades again.',
+    '尚未连接游戏，请先连接后选择单位': 'The game is not connected. Connect first, then select a unit',
+    '请先读取当前单位字段': 'Read the current unit fields first',
+    '程序正在退出': 'The program is exiting',
+    '请重新读取并选择可写技能字段': 'Read again and choose a writable ability field',
+    '请重新读取并选择可写物品字段': 'Read again and choose a writable item field',
+    '请重新读取物品附带技能字段': 'Read the item ability fields again',
+    '这条物品字段已失效，请重新读取': 'This item field is no longer valid; read it again',
+    '目标不属于本次读取，请重新读取': 'The target is not part of this read; read again',
+    '天赋层已变化，请重新读取并选择': 'The talent tier has changed; read again and choose it',
+    '离线界面验收：未连接游戏': 'Offline interface check: the game is not connected',
+    '此资源类型不能修改，请重新选择金币、木材或人口。': 'This resource type cannot be changed. Choose gold, lumber or food again.',
+    '这项天赋操作在当前版本不可用，请刷新天赋或重新打开修改器。': 'This talent operation is not available in the current version. Refresh the talents or reopen the trainer.',
+    '这项背包操作在当前版本不可用，请重新打开修改器后选择背包按钮。': 'This backpack operation is not available in the current version. Reopen the trainer, then choose the backpack button.',
+    '这项装备操作在当前版本不可用，请重新打开修改器后选择装备按钮。': 'This equipment operation is not available in the current version. Reopen the trainer, then choose the equipment button.',
+    '当前版本没有这条大象功能指令。请重新打开修改器，从界面中的按钮执行。': 'The current version has no such Elephant feature command. Reopen the trainer and run it from a button in the interface.',
+    '内置微软组件安装程序校验失败，请重新下载完整修改器。': 'The built-in Microsoft component installer failed validation. Download the complete trainer again.',
+    '内置界面入口包含外部资源：': 'The built-in interface entry contains an external resource: ',
+    '内置界面资源路径超出界面目录：': 'A built-in interface resource path is outside the interface folder: ',
+    '游戏文件与已运行映像不一致。': 'The game file does not match the running image.',
+    '游戏窗口与进程不一致，请重新连接。': 'The game window does not match the process. Reconnect.',
+    '当前系统的线程布局尚未识别。': 'The thread layout of the current system is not recognized yet.',
+    '定位到的线程索引不符合当前系统范围。': 'The located thread index is outside the current system’s range.',
+    '定位期间游戏线程数据发生变化，请重试。': 'The game thread data changed during discovery. Try again.',
+    '未能确认游戏线程身份。': 'The game thread identity could not be confirmed.',
+    '游戏线程尚未初始化。': 'The game thread is not initialized yet.',
+    '本轮未读到稳定的游戏线程数据；未执行游戏修改，可重新连接重试。': 'No stable game thread data was read this time. The game was not modified; reconnect to retry.',
+    '普通物品装备目标身份已变化': 'The ordinary item equipment target identity has changed',
+    '普通物品装备事务改变了其他背包实例': 'The ordinary item equipment transaction changed another backpack instance',
+    '天赋加点目标身份发生变化': 'The talent point target identity has changed',
+    '金矿操作参数应为整数': 'Gold mine operation parameters must be integers',
+    '金矿枚举或临时组清理未通过，错误码：': 'Gold mine enumeration or temporary group cleanup failed, error code: ',
+    '金矿操作回执或枚举范围异常': 'The gold mine operation receipt or enumeration range is invalid',
+    '金矿批量修改统计不一致': 'The gold mine batch change counts do not match',
+    '金矿只读回执包含写入统计': 'The read-only gold mine receipt contains write counts',
+    '金矿结果身份或数值异常': 'The gold mine result identity or value is invalid',
+    '金矿修改缺少逐项回执': 'The gold mine change is missing per-mine receipts',
+    '金矿剩余金币读回与目标不一致': 'The remaining gold read back from the gold mine does not match the target',
+    '金矿读取包含修改结果': 'The gold mine read contains change results',
+    '火龙目录的物编继承存在循环，未输出副本。': 'The object data inheritance in the Fire Dragon catalog has a cycle; no copy was written.',
+    '章节脚本为空、类型不正确或超过 32 MB。': 'The chapter script is empty, has the wrong type or exceeds 32 MB.',
+    '章节脚本的全局声明或函数边界不完整。': 'The chapter script’s globals or function boundaries are incomplete.',
+    '章节脚本存在重复函数，已停止添加。': 'The chapter script has duplicate functions; adding stopped.',
+    '章节脚本没有唯一 main 入口，已停止添加。': 'The chapter script has no unique main entry; adding stopped.',
+    '章节脚本的 main 与全局声明顺序异常。': 'The order of main and the globals in the chapter script is invalid.',
+    '章节脚本标记过多，已停止处理。': 'The chapter script has too many tokens; processing stopped.',
+    'main 入口参数或返回类型不符合普通 JASS 地图格式。': 'The main entry parameters or return type do not match the standard JASS map format.',
+    'main 的局部变量声明没有结束。': 'The local variable declarations of main are not terminated.',
+    '章节脚本有未闭合的文字或代码常量。': 'The chapter script has an unterminated string or code constant.',
+    '章节脚本包含多个全局声明区。': 'The chapter script contains several globals sections.',
+    '章节脚本的函数声明位置异常。': 'A function declaration in the chapter script is in an invalid position.',
+    '章节脚本的函数结束标记没有对应函数。': 'A function end marker in the chapter script has no matching function.',
+    '章节脚本超过检查范围，已保留原文件。': 'The chapter script exceeds the checked range; the original file was kept.',
+    '批量套装目标的原生编号与完整单位身份不一致，未开始恢复': 'The native index of a batch loadout target does not match the full unit identity; the restore did not start',
+    '批量套装的英雄目标身份不唯一，未开始恢复': 'The hero target of the batch loadout is not unique; the restore did not start',
+    '背包方案必须包含 30 格记录': 'The backpack plan must contain 30 slot records',
+    '背包方案的槽位记录无效': 'The backpack plan has an invalid slot record',
+    '背包方案的物品 ID 或数量无效': 'The backpack plan has an invalid item ID or quantity',
+    '请先读取地图目录；重新读取后请使用新目录。': 'Read the map catalog first; after reading again, use the new catalog.',
+    '目录分页参数无效。': 'The catalog paging parameters are invalid.',
+    '正在读取地图目录，请先停止或等待完成。': 'The map catalog is being read. Stop it or wait for completion first.',
+    '目录已重新读取，请刷新列表。': 'The catalog has been read again. Refresh the list.',
+    '目录条目编号无效。': 'The catalog entry number is invalid.',
+    '目录条目已失效，请重新选择。': 'The catalog entry is no longer valid. Choose it again.',
+    '物编文件超过 64 MB，已停止读取该文件。': 'The object data file exceeds 64 MB; reading this file stopped.',
+    '物编文件存在未识别的尾部数据。': 'The object data file has unrecognized trailing data.',
+    '地图文字表超过读取上限。': 'The map string table exceeds the read limit.',
+    '物编对象代码含有无法识别的字节。': 'An object data code contains unrecognized bytes.',
+    '物编字段数量超过读取上限。': 'The object data field count exceeds the read limit.',
+    '物编等级或数据列编号异常。': 'An object data level or data column number is invalid.',
+    '地图配置文字格式异常。': 'The map configuration text has an invalid format.',
+    '物编包含无效浮点数。': 'The object data contains an invalid floating-point number.',
+    '组合处理选项无效。': 'The combined processing options are invalid.',
+    '地图脚本正在处理，请等待完成或先停止。': 'The map script is being processed. Wait for completion or stop first.',
+    '地图处理组件缺失或校验失败，请重新下载完整修改器。': 'The map processing component is missing or failed validation. Download the complete trainer again.',
+    '地图内文件路径不规范，已停止处理。': 'A file path inside the map is not well formed; processing stopped.',
+    '归档仅以只读方式打开。': 'The archive is opened read-only.',
+    '待写入的地图数据大小异常。': 'The size of the map data to write is invalid.',
+    '地图新增文件数量异常。': 'The number of files added to the map is invalid.',
+    '地图目录扩容前的归档位置未能读取。': 'The archive position before expanding the map file table could not be read.',
+    '地图文件目录未能读取，已停止处理。': 'The map file table could not be read; processing stopped.',
+    '地图数据保存失败。': 'Saving the map data failed.',
+    '地图目录扩容时原始资源存储发生变化，已停止采用副本。': 'The original resource storage changed while the map file table was expanded; the copy was not used.',
+    '地图缺失资源文件名，保留原始查找关系的目录扩容未通过校验（原错误 10007）。原文件已保留。': 'The map has resources without file names, and expanding the file table while keeping the original lookups failed validation (original error 10007). The original file was kept.',
+    '带签名的地图不能自动修复归档头部，原文件已保留。': 'The archive header of a signed map cannot be repaired automatically; the original file was kept.',
+    '地图归档头部不完整，不能可靠修复，原文件已保留。': 'The map archive header is incomplete and cannot be repaired reliably; the original file was kept.',
+    '地图归档头部和文件目录边界不一致，不能可靠修复，原文件已保留。': 'The map archive header and the file table boundaries do not match and cannot be repaired reliably; the original file was kept.',
+    '地图归档头部修复后原资源校验失败。': 'The original resources failed validation after the map archive header was repaired.',
+    '部分资源没有真实文件名，不能强制移动其原始存储，原文件已保留。': 'Some resources have no real file name, so their original storage cannot be moved; the original file was kept.',
+    '地图文件目录扩容后的容量校验失败，原文件已保留。': 'The capacity check after expanding the map file table failed; the original file was kept.',
+    '地图目录扩容后成员身份或容量读回不一致。': 'The entries or capacity read back after expanding the map file table do not match.',
+    '地图归档头部写入不完整。': 'The map archive header was not fully written.',
+    '地图文件目录记录数量超出处理范围。': 'The number of map file table records exceeds the supported range.',
+    '地图内文件数量超出处理范围，已停止处理。': 'The number of files in the map exceeds the supported range; processing stopped.',
+    '地图目录扩容副本长度不符。': 'The length of the expanded map file table copy does not match.',
+    '地图文件名识别后的句柄关闭失败：': 'Closing the handle after identifying map file names failed: ',
+    '地图文件目录读取中断，已停止处理。': 'Reading the map file table was interrupted; processing stopped.',
+    '地图重复文件记录的目录位置未能读取。': 'The table position of a duplicate map file record could not be read.',
+    '地图数据表引号不完整，已停止处理。': 'A map data table has unbalanced quotes; processing stopped.',
+    '地图数据表格式异常，已停止处理。': 'A map data table has an invalid format; processing stopped.',
+    '地图数据表结尾异常，已停止处理。': 'A map data table has an invalid ending; processing stopped.',
+    '地图数据表字段名称异常。': 'A map data table has an invalid field name.',
+    '地图数据表编号字段与补齐资料不一致。': 'The ID field of a map data table does not match the added data.',
+    '合并后的数据表字段超过游戏读取上限，已停止输出并保留原文件。': 'The merged data table has more fields than the game can read; no output was written and the original file was kept.',
+    '地图数据表边界异常。': 'A map data table has invalid boundaries.',
+    '原有地图附加单元格校验失败。': 'Validation of the existing additional map cells failed.',
+    '原有地图记录校验失败，已放弃本次处理。': 'Validation of the existing map records failed; this processing was abandoned.',
+    '补齐记录校验失败，已放弃本次处理。': 'Validation of the added records failed; this processing was abandoned.',
+    '数据表超过游戏读取上限（202列），已停止输出并保留原文件。': 'The data table exceeds the game’s read limit (202 columns); no output was written and the original file was kept.',
+    '扩展定义版本标记有缺项，已保留原文件。': 'The extension definition version markers are incomplete; the original file was kept.',
+    '扩展定义兼容处理改变了表结构，已保留原文件。': 'The extension definition compatibility step changed the table structure; the original file was kept.',
+    '地图文字资料格式异常。': 'The map text data has an invalid format.',
+    '地图文字资料补齐校验失败。': 'Validation of the completed map text data failed.',
+    '这个地图信息版本尚未适配，已保留原文件。': 'This map info version is not supported yet; the original file was kept.',
+    '地图游戏资料设置不明确，已保留原文件。': 'The map’s game data setting is ambiguous; the original file was kept.',
+    '这个战役信息版本尚未适配。': 'This campaign info version is not supported yet.',
+    '战役章节数量异常。': 'The campaign chapter count is invalid.',
+    '战役地图数量异常。': 'The campaign map count is invalid.',
+    '战役信息包含未识别的尾部数据。': 'The campaign info contains unrecognized trailing data.',
+    '地图数据表坐标超出处理范围。': 'A map data table coordinate is outside the supported range.',
+    '地图数据表存在重复编号：': 'A map data table has a duplicate ID: ',
+    '扩展定义兼容处理改变了其他字段，已保留原文件。': 'The extension definition compatibility step changed other fields; the original file was kept.',
+    '地图信息文件不完整。': 'The map info file is incomplete.',
+    '地图对象记录数量异常。': 'The map object record count is invalid.',
+    '地图信息文字不完整。': 'The map info text is incomplete.',
+    '地图自定义对象格式尚未适配。': 'The map’s custom object format is not supported yet.',
+    '地图自定义对象包含额外数据。': 'The map’s custom objects contain extra data.',
+    '地图数据表存在重复单元格。': 'A map data table has duplicate cells.',
+    '地图数据表存在缺少编号的记录。': 'A map data table has a record without an ID.',
+    '扩展定义版本标记校验失败，已保留原文件。': 'Validation of the extension definition version markers failed; the original file was kept.',
+    '地图自定义对象字段格式异常。': 'A field of the map’s custom objects has an invalid format.',
+    '已取消自动定位；未修改游戏，可重新连接后重试。': 'Discovery was cancelled. The game was not modified; reconnect to retry.',
+    '自动定位已达到本轮时间限制；未修改游戏，可重新连接后重试。': 'Discovery reached its time limit for this attempt. The game was not modified; reconnect to retry.',
+    '本轮定位已达到读取范围限制；未修改游戏。': 'This discovery attempt reached its read range limit. The game was not modified.',
+    '目标不是有效的游戏主程序。': 'The target is not a valid game executable.',
+    '游戏映像头不完整。': 'The game image header is incomplete.',
+    '定位期间游戏主程序身份发生变化，请重新连接。': 'The game executable identity changed during discovery. Reconnect.',
+    '游戏映像节表不完整。': 'The game image section table is incomplete.',
+    '游戏映像超出本轮定位范围。': 'The game image exceeds the range of this discovery attempt.',
+    '未能读取当前游戏文件来确认版本身份，请检查文件是否仍在原路径。': 'The current game file could not be read to confirm the version. Check that the file is still at its original path.',
+    '游戏文件身份校验失败。': 'Validation of the game file identity failed.',
+    '游戏文件映像头不完整。': 'The game file image header is incomplete.',
+    '游戏磁盘文件与已运行的版本不同，请重新启动游戏后连接。': 'The game file on disk differs from the running version. Restart the game, then connect.',
+    '定位特征过于常见，无法唯一确定当前版本的数据。': 'The discovery signature is too common to identify the data of the current version uniquely.',
+    '游戏映像节超出边界。': 'A game image section is out of bounds.',
+    '当前游戏版本的这项扩展尚未完成自动定位。': 'Discovery for this extension has not been completed for the current game version.',
+    '当前适配来源缺少匹配的定位规则，未沿用旧地址执行。': 'The current adapter source has no matching discovery rule; old addresses were not used.',
+    '命令前缀请填写短横线和 2 到 10 位小写字母或数字，例如 -mx。': 'Enter a hyphen and 2 to 10 lowercase letters or digits as the command prefix, for example -mx.',
+    '请至少选择一类有效功能。': 'Select at least one valid feature category.',
+    '功能选择存在重复项。': 'The feature selection contains duplicates.',
+    '六神器方案需要六个 4 位字母/数字物品代码，区分大小写。': 'The six-artifact plan needs six case-sensitive 4-character letter/digit item codes.',
+    '六神器方案不能包含背包载体，请填写普通物品代码。': 'The six-artifact plan cannot contain a backpack carrier; enter ordinary item codes.',
+    '默认资源数量必须是 1 到 100000000 的整数。': 'The default resource amount must be an integer from 1 to 100000000.',
+    '地图功能方案包含无法识别的设置。': 'The map feature plan contains unrecognized settings.',
+    '地图功能方案文件过大，请检查保存的设置。': 'The map feature plan file is too large. Check the saved settings.',
+    '地图脚本参考资料不完整。': 'The map script reference data is incomplete.',
+    '地图脚本检查组件缺失或校验失败，请重新下载完整修改器。': 'The map script checking component is missing or failed validation. Download the complete trainer again.',
+    '地图脚本参考资料结构异常。': 'The map script reference data has an invalid structure.',
+    '地图脚本参考资料内容校验失败。': 'Validation of the map script reference data content failed.',
+    '处理已停止，原文件已保留。': 'Processing stopped; the original file was kept.',
+    '章节脚本检查超时或错误过多，原文件已保留。': 'The chapter script check timed out or found too many errors; the original file was kept.',
+    '进程、地图或执行状态已变化，本轮技能组合已停止，请重新读取目标。': 'The process, map or execution state changed; this ability combination stopped. Read the target again.',
+    '背包持有者的原生编号映射与完整单位身份不一致，已停止本次修复': 'The native index of the backpack holder does not match the full unit identity; this repair stopped',
+    '背包持有者已不在当前选中单位中，已停止本次修复；已生成的背包会保留': 'The backpack holder is no longer among the selected units; this repair stopped. Backpacks already created are kept',
+    '背包能力检查期间目标变化，已停止本次修复': 'The target changed while the backpack components were checked; this repair stopped',
+    '背包检查期间已有存储记录变化，已停止后续修复': 'Existing storage records changed while the backpack was checked; further repairs stopped',
+    '背包检查期间英雄对象变化，已停止本次修复': 'The hero object changed while the backpack was checked; this repair stopped',
+    '经典栏中的背包实例未通过身份检查，已停止本次修复': 'The backpack instance in the classic inventory failed the identity check; this repair stopped',
+    '挂载能力期间目标变化，已停止后续修复': 'The target changed while components were attached; further repairs stopped',
+    '背包检查期间原有物品读回变化，已停止后续修复': 'The existing items read back changed while the backpack was checked; further repairs stopped',
+    '挂载背包能力后已有组件等级变化，已停止后续修复': 'Existing component levels changed after the backpack components were attached; further repairs stopped',
+    '挂载背包能力后出现其他天赋控制器，已停止后续修复': 'Another talent controller appeared after the backpack components were attached; further repairs stopped',
+    '游戏视口尺寸无效，未移动单位': 'The game viewport size is invalid; the unit was not moved',
+    '光标不在游戏窗口的正常显示区域内，未移动单位': 'The cursor is outside the normal display area of the game window; the unit was not moved',
+    '当前地图边界读回无效，未施放全屏雷霆一击': 'The current map bounds read back are invalid; full-screen Thunder Clap was not cast',
+    '当前地图超出原生全屏技能支持的范围，未施放': 'The current map exceeds the range supported by the native full-screen ability; it was not cast',
+    '技能法力或冷却读回无效，本次施法未确认': 'The ability mana or cooldown read back is invalid; this cast was not confirmed',
+    '施法结果未确认，且未读到法力或冷却变化': 'The cast result was not confirmed and no mana or cooldown change was read',
+    '全屏技能次数必须为 1 到 255 的整数': 'The full-screen ability count must be an integer from 1 to 255',
+    '施法单位或技能实例已改变，本次施法未确认': 'The casting unit or ability instance changed; this cast was not confirmed',
+    '背包入口物品不能放进装备槽；请保持在经典物品栏中': 'A backpack entry item cannot go into an equipment slot; keep it in the classic inventory',
+    '普通物品原生分类不匹配，未执行装备写入': 'The native category of the ordinary item does not match; the equipment write was not performed',
+    '地图或进程身份在装备操作前已变化': 'The map or process identity changed before the equipment operation',
+    '物品状态修复后的实例读回不一致，已停止后续写入': 'The instances read back after the item state repair do not match; further writes stopped',
+    '确认销毁后英雄、地图或物品实例已变化，未执行删除；请刷新后重新选择': 'The hero, map or item instance changed after destruction was confirmed; nothing was deleted. Refresh and choose again',
+    '销毁后仍读到物品引用，已停止后续写入': 'An item reference is still read after destruction; further writes stopped',
+    '套装物品检查的目标已变化': 'The target of the loadout item check has changed',
+    '装备操作前英雄对象已变化': 'The hero object changed before the equipment operation',
+    '装备操作前物品实例已变化': 'The item instance changed before the equipment operation',
+    '装备组件不是唯一实例': 'The equipment component is not a unique instance',
+    '装备槽位已改变，但物品能力增减未通过验证；已阻止重复执行，请保存日志': 'The equipment slot changed, but the item ability changes failed verification. Repeating was blocked; save the log',
+    '这些装备的原生部位互相冲突，已保留物品；请在游戏内手动穿戴剩余装备': 'The native slots of these equipment items conflict; the items were kept. Equip the remaining items manually in the game',
+    '背包定义资料缺失或校验失败，请重新下载完整修改器。': 'The backpack definition data is missing or failed validation. Download the complete trainer again.',
+    '背包定义资料结构异常。': 'The backpack definition data has an invalid structure.',
+    '地图数据有多个语言副本，请单独处理：': 'The map data has several language copies; process it separately: ',
+    '地图自定义对象占用了背包或天赋编号：': 'The map’s custom objects use backpack or talent IDs: ',
+    '请选择 w3n 战役或 w3x 地图文件。': 'Select a w3n campaign or w3x map file.',
+    '这份战役或地图过大，请单独处理。': 'This campaign or map is too large; process it separately.',
+    '背包定义资料大小异常。': 'The backpack definition data has an invalid size.',
+    '背包定义资料存在重复文件。': 'The backpack definition data contains duplicate files.',
+    '背包定义资料内容校验失败。': 'Validation of the backpack definition data content failed.',
+    '地图归档存在重复文件或大小写冲突：': 'The map archive contains duplicate files or case conflicts: ',
+    '该地图带有归档签名，请单独处理这份地图。': 'This map has an archive signature; process this map separately.',
+    '地图资源路径数量超出处理范围，已停止处理。': 'The number of map resource paths exceeds the supported range; processing stopped.',
+    '关键背包定义校验失败：': 'Validation of a key backpack definition failed: ',
+    '补齐后的定义依赖仍有缺项：': 'The completed definitions still have missing dependencies: ',
+    '地图自定义对象与新增定义编号冲突：': 'The map’s custom objects conflict with the IDs of added definitions: ',
+    '输出归档包含未预期的新增文件。': 'The output archive contains unexpected added files.',
+    '找不到所选战役或地图。文件可能已经移动，请重新选择。': 'The selected campaign or map was not found. The file may have moved; select it again.',
+    'Windows 拒绝读取所选战役或地图，请检查文件权限。': 'Windows denied reading the selected campaign or map. Check the file permissions.',
+    '地图资源文件名识别的数据量超出范围，已停止处理。': 'The amount of data for identifying map resource file names exceeds the supported range; processing stopped.',
+    '原有文件目录或压缩方式校验失败：': 'Validation of the original file table or compression method failed: ',
+    '原有文件内容或处理结果校验失败：': 'Validation of the original file content or processing result failed: ',
+    '新增定义重新读取校验失败：': 'Validation of the added definitions after reading them again failed: ',
+    '输入文件复制校验失败，请重新选择文件。': 'Validation of the copied input file failed. Select the file again.',
+    '处理期间输入文件发生变化，已停止输出，请重新选择文件。': 'The input file changed during processing; no output was written. Select the file again.',
+    '输出文件复制校验失败。': 'Validation of the copied output file failed.',
+    '地图已修改同编号的背包或天赋定义，请单独处理：': 'The map has modified backpack or talent definitions with the same IDs; process it separately: ',
+    '找不到要补写装备部位的原物品文件：': 'The original item file needed to add equipment slots was not found: ',
+    '战役章节列表为空或数量异常。': 'The campaign chapter list is empty or has an invalid count.',
+    '战役目录缺少被引用的章节，已停止处理。': 'The campaign folder lacks a referenced chapter; processing stopped.',
+    '找不到战役共用的原物品文件：': 'The original item file shared by the campaign was not found: ',
+    '设置数量前背包物品已变化，请刷新检查': 'The backpack items changed before the quantity was set; refresh and check',
+    '当前单位没有原生天赋控制器': 'The current unit has no native talent controller',
+    '读取自定义天赋定义失败：': 'Reading the custom talent definition failed: ',
+    '这个方案没有背包记录，请用“保存套装和背包”保存，或使用“恢复套装”': 'This plan has no backpack records. Save it with “Save loadout and backpack”, or use “Restore loadout”',
+    '临时卸下的装备实例未唯一保留在背包中': 'The equipment instance taken off temporarily was not kept as a unique item in the backpack',
+    '单位 ID 无效': 'Invalid unit ID',
+    '批量属性目标与完整单位身份不一致': 'The batch attribute target does not match the full unit identity',
+    '金矿剩余金币请输入整数': 'Enter an integer for the remaining gold of the gold mine',
+    '请选择选中金矿或全图金矿': 'Choose the selected gold mine or all gold mines on the map',
+    '请选择有效的物品位置和槽位': 'Choose a valid item location and slot',
+    '请只选中一个持有物品的单位': 'Select only one unit that holds items',
+    '物品所属单位身份发生变化': 'The identity of the unit holding the item has changed',
+    '物品实例已变化，请重新读取': 'The item instance has changed; read it again',
+    '请输入整数等级': 'Enter an integer level',
+    '字段等级应在1到1000之间': 'The field level must be between 1 and 1000',
+    '之前的物品技能字段恢复待确认，请重新连接后再编辑': 'The restore of earlier item ability fields is still unconfirmed. Reconnect before editing',
+    '请先读取当前物品附带技能': 'Read the current item’s abilities first',
+    '物品字段已失效，请重新读取': 'The item field is no longer valid; read it again',
+    '请选择可写的数值字段': 'Choose a writable numeric field',
+    '物品技能数值读回不一致': 'The item ability value read back does not match',
+    '物品栏所属单位读回变化': 'The unit owning the inventory changed on readback',
+    '物品栏槽位布局已变化': 'The inventory slot layout has changed',
+    '所选槽位没有物品': 'The selected slot has no item',
+    '当前适配包尚未开放物品附带技能字段': 'The current adapter package does not provide item ability fields yet',
+    '当前单位没有普通物品栏': 'The current unit has no ordinary inventory',
+    '当前单位没有唯一有效的背包或装备组件': 'The current unit has no unique valid backpack or equipment component',
+    '请选择有效的背包定义处理方式。': 'Choose a valid backpack definition processing mode.',
+    '补完装备部位后，物品记录数量不一致。': 'The item record count does not match after the equipment slots were added.',
+    '物品表缺少物品分类，无法补写装备部位。': 'The item table lacks item categories, so equipment slots cannot be added.',
+    '补完装备部位后，原物品表字段校验失败。': 'Validation of the original item table fields failed after the equipment slots were added.',
+    '装备字段的位置冲突，已停止修改物品数据。': 'The equipment field positions conflict; changing the item data stopped.',
+    '补完装备部位后，物品原有字段校验失败。': 'Validation of the existing item fields failed after the equipment slots were added.',
+    '物品表边界不明确，无法补写装备部位。': 'The item table boundaries are unclear, so equipment slots cannot be added.',
+    '当前英雄没有可用的 30 格扩展背包，请先开通背包': 'The current hero has no usable 30-slot extended backpack. Unlock the backpack first',
+    '套装恢复后英雄发生变化，未开始恢复背包': 'The hero changed after the loadout was restored; the backpack restore did not start',
+    '背包物品身份不一致，请重新读取扩展状态': 'The backpack item identities do not match. Read the extension state again',
+    '背包恢复完成后，选中英雄发生变化': 'The selected hero changed after the backpack restore finished',
+    '恢复后再次核对时，背包或装备栏发生变化': 'The backpack or equipment slots changed during the check after the restore',
+    '恢复期间英雄或库存发生变化，请刷新后重试': 'The hero or inventory changed during the restore. Refresh and try again',
+    '生成物品后英雄或装备栏发生变化，请刷新检查': 'The hero or equipment slots changed after the item was created. Refresh and check',
+    '没有核对到唯一新物品，或原有物品发生变化，请刷新检查': 'No unique new item was confirmed, or an existing item changed. Refresh and check',
+    '背包中新物品的代码不一致，请刷新检查': 'The code of the new item in the backpack does not match. Refresh and check',
+    '背包物品数量或位置读回不一致，请刷新检查': 'The backpack item quantity or position read back does not match. Refresh and check',
+    '套装恢复目标发生变化，已停止后续操作': 'The loadout restore target changed; further operations stopped',
+    '套装恢复读回了其他目标，已停止后续操作': 'The loadout restore read back another target; further operations stopped',
+    '套装物品操作后目标变化，已停止后续操作': 'The target changed after a loadout item operation; further operations stopped',
+    '套装恢复期间目标变化': 'The target changed during the loadout restore',
+    '天赋显示快照与本次英雄或装备不一致，请重新读取扩展状态': 'The talent display snapshot does not match this hero or equipment. Read the extension state again',
+    '天赋恢复目标已经变化，已停止后续天赋操作': 'The talent restore target changed; further talent operations stopped',
+    '天赋恢复期间背包或装备发生变化，已保留物品并停止后续天赋操作': 'The backpack or equipment changed during the talent restore; the items were kept and further talent operations stopped',
+    '保存天赋期间地图发生变化': 'The map changed while the talents were saved',
+    '没有读到真实天赋点数，本次只保存装备': 'The actual talent points were not read; only the equipment was saved',
+    '天赋恢复缺少已验证的游戏会话，已跳过天赋': 'The talent restore has no verified game session; the talents were skipped',
+    '天赋恢复期间地图发生变化，已停止后续天赋操作': 'The map changed during the talent restore; further talent operations stopped',
+    '天赋恢复期间英雄身份发生变化，已停止后续天赋操作': 'The hero identity changed during the talent restore; further talent operations stopped',
+    '当前英雄的天赋树与方案不同，已跳过天赋并保留装备': 'The current hero’s talent tree differs from the plan; the talents were skipped and the equipment was kept',
+    '没有读到真实天赋点数，已跳过天赋并保留装备': 'The actual talent points were not read; the talents were skipped and the equipment was kept',
+    '天赋恢复期间选项定义发生变化，已停止后续天赋操作': 'The option definitions changed during the talent restore; further talent operations stopped',
+    '天赋操作后的实际读回与方案不一致': 'The values read back after the talent operation do not match the plan',
+    '请选择 w3n 战役、w3x 或 w3m 地图。': 'Select a w3n campaign or a w3x or w3m map.',
+    '文件超过 8 GB，已停止读取。': 'The file exceeds 8 GB; reading stopped.',
+    '读取期间源文件发生变化，请重新读取目录。': 'The source file changed during reading. Read the catalog again.',
+    '目录分类无效。': 'The catalog category is invalid.',
+    '改动类型无效。': 'The change type is invalid.',
+    '导出文件请使用 CSV 或 JSON，不能覆盖地图。': 'Use CSV or JSON for the export file; it cannot overwrite the map.',
+    '物编列表索引超过读取上限。': 'The object data list index exceeds the read limit.',
+    '目录读取已停止，原文件未修改。': 'Catalog reading stopped; the original file was not modified.',
+    '目录超过 50000 条，请按单张章节地图读取。': 'The catalog exceeds 50000 entries. Read one chapter map at a time.',
+    '物编继承层数超过读取上限。': 'The object data inheritance depth exceeds the read limit.',
+    '战役中没有找到可读取的章节地图。': 'No readable chapter map was found in the campaign.',
+    '战役章节数量超过读取上限。': 'The campaign chapter count exceeds the read limit.',
+    '章节脚本名称冲突过多，已停止添加。': 'The chapter script has too many name conflicts; adding stopped.',
+    '组合处理设置必须为布尔值。': 'The combined processing settings must be booleans.',
+    '文件超过 8 GB，已停止处理。': 'The file exceeds 8 GB; processing stopped.',
+    '本次功能只支持 JASS 地图；该章节使用 Lua，未修改原文件。': 'This feature supports JASS maps only; this chapter uses Lua and the original file was not modified.',
+    '章节没有唯一 JASS 脚本，无法可靠确定游戏入口。': 'The chapter has no unique JASS script, so the game entry point cannot be determined reliably.',
+    '章节中的旧脚本处理记录不完整，请从原图重新生成。': 'The chapter’s earlier script processing record is incomplete. Generate it again from the original map.',
+    '该章节已包含经典火龙 HKE 脚本，请使用未注入火龙的原图，避免两套菜单重复执行。': 'This chapter already contains the classic Fire Dragon HKE script. Use an original map without Fire Dragon so that two menus do not run twice.',
+    '章节中的旧脚本处理记录大小异常。': 'The chapter’s earlier script processing record has an invalid size.',
+    '添加功能后章节脚本又被改动，不能自动叠加。请从原图重新生成。': 'The chapter script was changed again after features were added and cannot be stacked automatically. Generate it again from the original map.',
+    '输入文件复制校验失败。': 'Validation of the copied input file failed.',
+    '处理期间输入文件发生变化，已停止输出。': 'The input file changed during processing; no output was written.',
+    '输出副本复制校验失败。': 'Validation of the copied output file failed.',
+    '战役章节数量为空或超过范围。': 'The campaign chapter count is empty or out of range.',
+    '战役目录引用的章节不完整，已停止处理。': 'The chapters referenced by the campaign folder are incomplete; processing stopped.',
+    '天赋读取目标的编号与完整身份校验失败': 'Validation of the talent read target’s index and full identity failed',
+    '天赋读取目标已变化，请重新读取': 'The talent read target has changed; read again',
+    '自定义天赋控制器实例不唯一': 'The custom talent controller instance is not unique',
+    '自定义天赋定义或控制器已变化，请重新读取': 'The custom talent definition or controller has changed; read again',
+    '当前单位有多个同码自定义天赋控制器': 'The current unit has several custom talent controllers with the same code',
+    '同一数值的强化方向相反，无法同时合并，已保留已有天赋': 'The same value is boosted in opposite directions and cannot be merged; the existing talents were kept',
+    '天赋技能数据指针无效': 'The talent ability data pointer is invalid',
+    '当前地图缺少可读的天赋技能定义：': 'The current map lacks readable talent ability definitions: ',
+    '这些天赋会把技能转换成不同类型，当前无法合并，已保留已有天赋': 'These talents would convert the ability into different types and cannot be merged now; the existing talents were kept',
+    '天赋技能的等级数据已经变化': 'The level data of the talent ability has changed',
+    '天赋字段数值超出范围': 'A talent field value is out of range',
+    '天赋合并后的实际技能数值未全部匹配': 'Not all actual ability values matched after the talents were merged',
+    '天赋技能定义读取不完整': 'The talent ability definition was not fully read',
+    '天赋技能定义正在变化，请重新添加': 'The talent ability definition is changing; add it again',
+    '天赋技能字符串结构无效': 'The talent ability string structure is invalid',
+    '天赋技能定义代码与缓存不一致': 'The talent ability definition code does not match the cache',
+    '天赋技能等级数无效': 'The talent ability level count is invalid',
+    '天赋技能替换规则不是字符串': 'The talent ability replacement rule is not a string',
+    '当前地图的天赋技能替换规则无效': 'The talent ability replacement rule of the current map is invalid',
+    '天赋强化的目标技能已变化': 'The target ability of the talent boost has changed',
+    '天赋技能实例与实际定义类型不一致': 'The talent ability instance does not match the actual definition type',
+    '天赋选项或英雄已变化，请重新读取': 'The talent options or hero have changed; read again',
+    '天赋技能包含无效数值': 'The talent ability contains an invalid value',
+    '天赋技能等级数组无效': 'The talent ability level array is invalid',
+    '天赋开关字段类型无效': 'The talent toggle field type is invalid',
+    '天赋数值字段类型无效': 'The talent value field type is invalid',
+    '天赋技能没有独立的私有数据，未写入开关': 'The talent ability has no private data of its own; the toggle was not written',
+    '天赋技能的私有数据指向共享定义，未写入': 'The private data of the talent ability points to a shared definition; nothing was written',
+    '天赋技能的增益数组无效': 'The buff array of the talent ability is invalid',
+    '天赋技能的内联增益数组无效': 'The inline buff array of the talent ability is invalid',
+    '这些天赋的增益列表超过内联容量，已保留已有天赋': 'The buff list of these talents exceeds the inline capacity; the existing talents were kept',
+    '这些天赋要求同一位置使用不同增益，无法同时合并，已保留已有天赋': 'These talents need different buffs at the same position and cannot be merged; the existing talents were kept',
+    '天赋开关写入前技能身份已变化': 'The ability identity changed before the talent toggle was written',
+    '天赋开关的私有数据类型已变化': 'The private data type of the talent toggle has changed',
+    '天赋开关写入后读回不一致': 'The talent toggle read back after writing does not match',
+    '天赋技能共享定义重复': 'The talent ability shared definition is duplicated',
+    '天赋增益列表写入后读回不一致': 'The talent buff list read back after writing does not match',
+    '天赋允许目标写入后读回不一致': 'The talent allowed targets read back after writing do not match',
+    '天赋增益列表的私有容量无效': 'The private capacity of the talent buff list is invalid',
+    '天赋增益列表的内联容量无效': 'The inline capacity of the talent buff list is invalid',
+    '天赋加点目标的编号与完整身份校验失败': 'Validation of the talent point target’s index and full identity failed',
+    '天赋加点目标已不在当前选中列表中，请重新读取': 'The talent point target is no longer in the current selection; read again',
+    '加点后目标身份变化，请先重新读取，勿重复加点': 'The target identity changed after points were spent. Read again first and do not spend points twice',
+    '当前英雄的天赋控制器不唯一，请重新读取': 'The current hero’s talent controller is not unique; read again',
+    '自定义天赋控制器已被替换，请重新读取': 'The custom talent controller has been replaced; read again',
+    '原生武器字段数量不一致': 'The native weapon field count does not match',
+    '攻击类型目标已变化，请重新读取': 'The attack type target has changed; read again',
+    '攻击类型武器序号无效': 'The attack type weapon number is invalid',
+    '攻击类型写入后的目标身份不一致': 'The target identity after writing the attack type does not match',
+    '攻击类型写入后读回与目标不一致': 'The attack type read back after writing does not match the target',
+    '武器范围目标已变化，请重新读取': 'The weapon range target has changed; read again',
+    '当前原生接口不支持可靠修改第二武器射程': 'The current native interface does not support reliably changing the second weapon’s range',
+    '原生武器字段身份不一致': 'The native weapon field identity does not match',
+    '请先读取单位字段': 'Read the unit fields first',
+    '此字段没有经过验证的写入接口': 'This field has no verified write interface',
+    '原生武器射程无效': 'The native weapon range is invalid',
+    '原生武器字段目标身份不一致': 'The native weapon field target identity does not match',
+    '游戏会话已变化，请重新读取': 'The game session has changed; read again',
+    '单位身份已变化，请重新读取': 'The unit identity has changed; read again',
+    '智力字段读取目标不一致，请重新读取': 'The intelligence field read target does not match; read again',
+    '智力字段读回数量不一致': 'The intelligence field readback count does not match',
+    '智力字段写入后的目标身份不一致': 'The target identity after writing the intelligence field does not match',
+    '智力字段写入后读回与目标不符': 'The intelligence field read back after writing does not match the target',
+    '智力字段读回类型不一致': 'The intelligence field readback type does not match',
+    '单位代码请输入区分大小写的 4 位英文字符，例如 Hpal 或 H002': 'Enter a case-sensitive 4-character unit code, for example Hpal or H002',
+    '单位类型代码写入目标应当只有一处': 'The unit type code write target should be unique',
+    '单位类型代码已变化或正在变身，请重新读取后再修改': 'The unit type code has changed or the unit is transforming. Read again before changing it',
+    '请先读取需要修改的单位': 'Read the unit to change first',
+    '游戏或地图已变化，请重新读取单位': 'The game or map has changed; read the unit again',
+    '单位对象已变化，已停止修改单位代码': 'The unit object has changed; changing the unit code stopped',
+    '单位类型代码写入后读回不一致': 'The unit type code read back after writing does not match',
+    '修改后单位完整身份校验未通过': 'The full unit identity check failed after the change',
+    '写入期间单位类型代码发生变化，已停止本次操作': 'The unit type code changed during the write; this operation stopped',
+    '本次单位代码修改未完成，原代码恢复未确认；请重新读取当前单位，勿重复点击写入': 'This unit code change did not finish and restoring the original code is unconfirmed. Read the current unit again and do not click Write again',
+    '单位状态由游戏改变，未覆盖当前代码': 'The game changed the unit state; the current code was not overwritten',
+    '修改单位代码时请只选中一个单位': 'Select only one unit when changing the unit code',
+    '当前选中单位与已读取单位不同，请重新读取': 'The currently selected unit differs from the unit that was read; read again',
+    '单位类型代码已变化，请重新读取后再修改': 'The unit type code has changed. Read again before changing it',
+    '恢复前单位代码再次变化，未覆盖当前状态': 'The unit code changed again before the restore; the current state was not overwritten',
+    '此智力兼容路径仅适用于精确匹配的 3.0.1.24342': 'This intelligence compatibility path only applies to exactly 3.0.1.24342',
+    '智力兼容目标版本已变化': 'The intelligence compatibility target version has changed',
+    '游戏地图或会话已改变，未修改速度': 'The game map or session has changed; the speed was not changed',
+    '加速倍率必须为不小于 1 的有限数值': 'The speed factor must be a finite number not less than 1',
+    '倍率超出底层计时数值格式的表示范围': 'The factor exceeds the range of the underlying timer value format',
+    '智力字段请求数量或动作无效': 'The intelligence field request count or action is invalid',
+    '智力字段必须绑定完整英雄身份': 'The intelligence field must be bound to a full hero identity',
+    '每次只修改一项智力字段': 'Change only one intelligence field at a time',
+    '智力目标必须是 0～1000000 的整数': 'The intelligence target must be an integer from 0 to 1000000',
+    '英雄智力字段目标或数量无效': 'The hero intelligence field target or count is invalid',
+    '英雄智力读回长度不符': 'The hero intelligence readback length does not match',
+    '英雄智力诊断标识无效': 'The hero intelligence diagnostic flag is invalid',
+    '目标智力无法在保留当前加成时实现；请提高目标总值或检查加成范围': 'The target intelligence cannot be reached while keeping the current bonus. Raise the target total or check the bonus range',
+    '当前单位不是英雄，不能修改英雄智力': 'The current unit is not a hero; its hero intelligence cannot be changed',
+    '英雄智力读回缺少完整诊断': 'The hero intelligence readback lacks complete diagnostics',
+    '英雄智力接口缺失或签名不符：': 'The hero intelligence interface is missing or its signature does not match: ',
+    '英雄智力字段或目标值无效': 'The hero intelligence field or target value is invalid',
+    '实数字段必须填写有限数值': 'Real fields need a finite number',
+    '实数超出游戏单精度范围': 'The real number exceeds the game’s single-precision range',
+    '单位字段描述格式无效': 'The unit field descriptor format is invalid',
+    '单位字段描述超出范围': 'The unit field descriptor is out of range',
+    '单位字段目标值无效': 'The unit field target value is invalid',
+    '单位字段动作或数量无效': 'The unit field action or count is invalid',
+    '单位字段目标身份无效': 'The unit field target identity is invalid',
+    '写入需要唯一完整目标，每次只写一个字段': 'A write needs a unique full target and writes one field at a time',
+    '单位字段协议长度不符': 'The unit field protocol length does not match',
+    '单位字段线程上下文无效': 'The unit field thread context is invalid',
+    '单位字段请求头无效': 'The unit field request header is invalid',
+    '写入必须绑定一个目标和一个字段': 'A write must be bound to one target and one field',
+    '单位字段重复': 'Duplicate unit field',
+    '单位字段输出必须清零': 'The unit field output must be cleared',
+    '单位字段读回长度不符': 'The unit field readback length does not match',
+    '单位字段：': 'Unit field: ',
+    '单位字段未完整处理当前选择': 'The unit field did not fully process the current selection',
+    '单位字段缺少唯一目标': 'The unit field has no unique target',
+    '布尔字段只能填写 0/1 或 true/false': 'Boolean fields accept only 0/1 or true/false',
+    '整数超出 32 位有符号范围': 'The integer exceeds the signed 32-bit range',
+    '单位布尔字段读回无效': 'The unit boolean field readback is invalid',
+    '单位字段接口缺失或签名不符：': 'The unit field interface is missing or its signature does not match: ',
+    '单位字段函数指针无效': 'The unit field function pointer is invalid',
+    '单位字段读回目标不一致': 'The unit field readback target does not match',
+    '单位字段业务读回不符': 'The unit field business readback does not match',
+})
+
+# Exception messages built with an f-string: the Chinese text with its fields numbered
+# in order of appearance, and the English text using the same numbers.
+_EN_ERROR_TEMPLATES = {
+    '内部智力写入函数地址不可执行：0x{0}': 'The internal intelligence write function address is not executable: 0x{0}',
+    '内部智力读取函数地址不可执行：0x{0}': 'The internal intelligence read function address is not executable: 0x{0}',
+    'UnitAddAbility 内部调用数量异常：{0}，不能安全创建技能': 'UnitAddAbility has an invalid internal call count: {0}; the ability cannot be created safely',
+    'UnitRemoveAbility 内部调用数量异常：{0}，不能安全删除技能': 'UnitRemoveAbility has an invalid internal call count: {0}; the ability cannot be removed safely',
+    '内部 ability 函数 {0} 地址不可执行：0x{1}': 'The address of internal ability function {0} is not executable: 0x{1}',
+    '内部物品栏函数 {0} 地址不可执行：0x{1}': 'The address of internal inventory function {0} is not executable: 0x{1}',
+    '{0} 组件身份或槽位数量已经变化': 'The {0} component identity or slot count has changed',
+    '{0} 槽位记录地址无效': 'The {0} slot record address is invalid',
+    '请先填写目标{0}': 'Enter the target value for {0} first',
+    '{0}未成功：没有可操作的选中单位': '{0} failed: no operable selected unit',
+    '{0}没有找到符合这次操作条件的地图目标。': '{0} found no map target matching the conditions of this operation.',
+    '游戏没有接受{0}命令': 'The game did not accept the {0} command',
+    '未找到秘籍：{0}': 'Cheat not found: {0}',
+    '未知人口字段：{0}': 'Unknown food field: {0}',
+    '这个玩家的{0}未能读取，请重新读取资源组。': 'This player’s {0} could not be read. Read the resource group again.',
+    '{0}目标为 {1}，本轮写入后游戏返回 {2}。': '{0} target is {1}; after this write the game returned {2}.',
+    '没有可执行“{0}”的选中单位，请先在游戏里选中目标。': 'No selected unit can run “{0}”. Select a target in the game first.',
+    'OCR 无法稳定识别数值：{0}': 'OCR could not read the value reliably: {0}',
+    'native helper 执行超时：status={0}': 'The native helper timed out: status={0}',
+    '无法创建 Win10 读取诊断日志：{0}': 'The Win10 read diagnostic log could not be created: {0}',
+    '0x{0} 不是预期的 call rel32 指令': '0x{0} is not the expected call rel32 instruction',
+    'Warcraft III 3.0 当前未启用旧版 native helper；该功能仍待 3.0 handler 适配：{0}': 'Warcraft III 3.0 does not enable the old native helper yet; this feature still awaits a 3.0 handler: {0}',
+    'persistent native snapshot 长度异常：{0}<{1}': 'The persistent native snapshot has an invalid length: {0}<{1}',
+    'persistent native snapshot 附加结果长度异常：{0}': 'The persistent native snapshot has an invalid additional result length: {0}',
+    'native helper 执行失败：status={0} last_error={1}{2}{3}': 'The native helper failed: status={0} last_error={1}{2}{3}',
+    'native helper 返回操作数量异常：{0}!={1}': 'The native helper returned an invalid operation count: {0}!={1}',
+    '临时技能清理前单位身份已变化：0x{0}!=0x{1}': 'The unit identity changed before the temporary ability cleanup: 0x{0}!=0x{1}',
+    'native helper 操作 {0} 失败：error={1}': 'Native helper operation {0} failed: error={1}',
+    '{0} 必须是整数': '{0} must be an integer',
+    '{0} 必须是数字': '{0} must be a number',
+    '未知单位身份字段：{0}': 'Unknown unit identity field: {0}',
+    '普通物品原生装备事务失败：error={0}, completed={1}, cleanup={2}': 'The native equipment transaction of the ordinary item failed: error={0}, completed={1}, cleanup={2}',
+    '普通物品原生装备槽位后置条件不一致：action={0}, slot={1}, item=0x{2}, bag_matches={3}->{4}, equipped_matches={5}->{6}, class={7}->{8}, type={9}->{10}, flags=0x{11}->0x{12}': 'The native equipment slot postconditions of the ordinary item do not match: action={0}, slot={1}, item=0x{2}, bag_matches={3}->{4}, equipped_matches={5}->{6}, class={7}->{8}, type={9}->{10}, flags=0x{11}->0x{12}',
+    '游戏未接受速度档位 {0}，实际仍为 {1}；未开启加速': 'The game did not accept speed level {0} and is still at {1}; acceleration was not enabled',
+    '{0}未通过读回：{1}（错误 {2}，能力 {3}）': '{0} failed readback: {1} (error {2}, ability {3})',
+    '物品附带技能操作失败：error={0}, changed={1}': 'The item ability operation failed: error={0}, changed={1}',
+    '物品事前检查未完成：error={0}, removed={1}': 'The item pre-check did not finish: error={0}, removed={1}',
+    '套装操作结果待确认，已保留物品，请刷新检查：{0}': 'The loadout operation result is unconfirmed; the items were kept. Refresh and check: {0}',
+    '套装装备结果待确认，已保留物品，请刷新检查：{0}; {1}': 'The loadout equipment result is unconfirmed; the items were kept. Refresh and check: {0}; {1}',
+    '暂不支持物编格式版本 {0}。': 'Object data format version {0} is not supported yet.',
+    '物编字段类型 {0} 尚未适配。': 'Object data field type {0} is not supported yet.',
+    '地图归档打开失败（错误 {0}）：{1}': 'Opening the map archive failed (error {0}): {1}',
+    '地图内文件创建失败（错误 {0}）：{1}': 'Creating a file inside the map failed (error {0}): {1}',
+    '地图归档位置读取失败（错误 {0}）。': 'Reading the map archive position failed (error {0}).',
+    '地图归档整理失败（错误 {0}），已保留原文件。': 'Compacting the map archive failed (error {0}); the original file was kept.',
+    '扩容后的地图归档重新打开失败（错误 {0}）。': 'Reopening the expanded map archive failed (error {0}).',
+    '地图归档头部位置读取失败（错误 {0}）。': 'Reading the map archive header position failed (error {0}).',
+    '地图归档关闭失败（错误 {0}）。': 'Closing the map archive failed (error {0}).',
+    '地图内文件读取失败（错误 {0}）：{1}': 'Reading a file inside the map failed (error {0}): {1}',
+    '地图内文件过大，已停止处理：{0}': 'A file inside the map is too large; processing stopped: {0}',
+    '地图内文件读取不完整：{0}': 'A file inside the map was not fully read: {0}',
+    '地图内文件长度不符：{0}': 'A file inside the map has an unexpected length: {0}',
+    '地图内文件写入失败：{0}': 'Writing a file inside the map failed: {0}',
+    '地图内文件提交失败：{0}': 'Committing a file inside the map failed: {0}',
+    '地图文件目录扩容失败（错误 {0}）。原文件已保留。': 'Expanding the map file table failed (error {0}). The original file was kept.',
+    '地图文件目录容量不足，扩容被归档组件拒绝（错误 {0}）。原文件已保留。': 'The map file table is full and the archive component refused to expand it (error {0}). The original file was kept.',
+    '地图文件名识别失败（错误 {0}）：{1}': 'Identifying a map file name failed (error {0}): {1}',
+    '游戏未能创建单位 {0}': 'The game could not create unit {0}',
+    '技能等级写入后读回 {0}，目标为 {1}': 'The ability level read back after writing is {0}; the target is {1}',
+    '当前单位没有仍在使用的 {0} 技能；请重新读取单位并核对技能代码': 'The current unit has no active {0} ability. Read the unit again and check the ability code',
+    '当前单位上的 {0} 有 {1} 个仍在使用的实例，请核对技能来源': '{0} has {1} active instances on the current unit. Check where the ability comes from',
+    '当前选中单位没有 {0} 的运行时技能实例': 'The selected unit has no runtime ability instance of {0}',
+    '技能实例在解析期间发生变化：{0}!={1}': 'The ability instance changed while it was resolved: {0}!={1}',
+    '当前单位已存在 {0}，但无法安全映射到运行时实例': '{0} already exists on the current unit but cannot be mapped safely to a runtime instance',
+    '引擎未能从资源创建 {0} 运行时技能实例': 'The engine could not create a runtime ability instance of {0} from resources',
+    '当前单位已存在 {0}，不能作为新的替换实例': '{0} already exists on the current unit and cannot be the new replacement instance',
+    '引擎返回的新技能实例与旧实例相同：0x{0}': 'The new ability instance returned by the engine is the same as the old one: 0x{0}',
+    '引擎替换后找不到 {0} 运行时实例': 'The runtime instance of {0} was not found after the engine replacement',
+    '引擎替换了 {0}，但未能反查到当前单位上的运行时实例': 'The engine replaced {0}, but its runtime instance on the current unit could not be found',
+    '临时 ability 实例 rawcode 无效：0x{0}': 'The temporary ability instance has an invalid rawcode: 0x{0}',
+    '临时 ability 实例仍挂在当前单位上：0x{0}': 'The temporary ability instance is still attached to the current unit: 0x{0}',
+    '目标智力低于当前加成 {0}，无法保持加成并写成该总值': 'The target intelligence is below the current bonus {0}; the total cannot be written while keeping the bonus',
+    '备用 SetHeroInt 写入后总智力={0}，目标={1}': 'After the backup SetHeroInt write, total intelligence={0}, target={1}',
+    '内部 SetHeroInt 写入后总智力={0}，目标={1}': 'After the internal SetHeroInt write, total intelligence={0}, target={1}',
+    '游戏未能复制单位 {0}': 'The game could not duplicate unit {0}',
+    '字段写入后读回不一致：{0}!={1}': 'The field read back after writing does not match: {0}!={1}',
+    '运行时效果类未确认，不能写入效果类专用字段：{0}': 'The runtime effect class is unconfirmed; fields specific to the effect class cannot be written: {0}',
+    '当前单位上的 {0} 运行时实例不唯一': 'The runtime instance of {0} on the current unit is not unique',
+    '临时 ability 实例已不可读，停止内部删除：0x{0}': 'The temporary ability instance can no longer be read; the internal removal stopped: 0x{0}',
+    '备用 SetHeroInt 写入后总智力={0}，无法修正到目标 {1}': 'After the backup SetHeroInt write, total intelligence={0} and cannot be corrected to the target {1}',
+    '3.0 智力写入读回 {0}，不是 {1}': 'The 3.0 intelligence write read back {0}, not {1}',
+    '内部 SetHeroInt 写入后总智力={0}，无法修正到目标 {1}': 'After the internal SetHeroInt write, total intelligence={0} and cannot be corrected to the target {1}',
+    '{0}；原始字段恢复无法确认': '{0}; restoring the original field could not be confirmed',
+    '{0}；回滚创建实例失败：{1}': '{0}; rolling back the created instance failed: {1}',
+    '3.0 属性写入后总值不一致：{0}!={1}': 'The 3.0 attribute total does not match after writing: {0}!={1}',
+    '扩展背包第 {0} 格物品 {1} 不是游戏认可的装备（装备类型 {2}）；任意槽只改变装备的目标槽，不能把背包或普通道具变成装备': 'Item {1} in slot {0} of the extended backpack is not equipment recognized by the game (equipment type {2}). Any-slot mode only changes the target slot of equipment; it cannot turn a backpack or an ordinary item into equipment',
+    '复制物品事务失败：{0}{1}': 'The item copy transaction failed: {0}{1}',
+    '指定装备事务失败：背包第 {0} 格 {1}（装备类型 {2}）到{3}槽；{4}{5}': 'The equipment transaction failed: backpack slot {0} {1} (equipment type {2}) to the {3} slot; {4}{5}',
+    '套装物品实例 0x{0}/{1} 已不在当前背包或装备栏': 'Loadout item instance 0x{0}/{1} is no longer in the current backpack or equipment slots',
+    '重建后的天赋点数已超过目标：{0} > {1}': 'The rebuilt talent points exceed the target: {0} > {1}',
+    '补点后读回不一致：{0} != {1}': 'The readback after adding points does not match: {0} != {1}',
+    '洗点失败：{0}{1}': 'Resetting the talents failed: {0}{1}',
+    '游戏创建或放入背包 {0} 未通过检查（错误 {1}）。老战役可能过滤新版本物品，即使文件里已有定义也会发生。请使用本版“补齐战役／地图背包定义”重新生成副本，再从该副本的章节入口进入；已有的游戏存档不会更新定义。': 'Creating {0} or placing it in the backpack failed the game check (error {1}). Older campaigns can filter newer items even when the file already defines them. Use Add backpack definitions in this version to generate a copy again, then start from that copy’s chapter entry; existing saved games do not update their definitions.',
+    '{0} 已存在于当前英雄的其它技能槽': '{0} already exists in another ability slot of the current hero',
+    '{0} 已经存在于当前英雄，拒绝生成重复技能': '{0} already exists on the current hero; a duplicate ability was refused',
+    '不是英雄技能名称字段：{0}': 'Not a hero ability name field: {0}',
+    '技能 rawcode 无效：{0}': 'Invalid ability rawcode: {0}',
+    '技能{0}写入后读回 config={1} cache={2}，不是 {3}': 'Ability {0} read back config={1} cache={2} after writing, not {3}',
+    '不是物品槽字段：{0}': 'Not an item slot field: {0}',
+    '物品 rawcode 无效：{0}': 'Invalid item rawcode: {0}',
+    '物品槽{0}写入后读回 {1}，不是 {2}': 'Item slot {0} read back {1} after writing, not {2}',
+    '不是物品数量字段：{0}': 'Not an item count field: {0}',
+    '物品槽{0}为空或未解析 item 对象，不能写数量': 'Item slot {0} is empty or its item object was not resolved; the count cannot be written',
+    '物品槽{0}数量写入后读回 {1}，不是 {2}': 'Item slot {0} count read back {1} after writing, not {2}',
+    '技能运行时模板字段 0x{0} 无效': 'The ability runtime template field 0x{0} is invalid',
+    '3.0 技能替换失败：{0}{1}': 'The 3.0 ability replacement failed: {0}{1}',
+    '技能{0}当前没有已学技能 rawcode，没有可替换的运行时 ability 实例；为避免命令卡空格，本次不写入。': 'Ability {0} has no learned ability rawcode and no runtime ability instance to replace; nothing was written to avoid an empty command card slot.',
+    '技能{0}当前 {1} ': 'Ability {0} ({1}): ',
+    '{0} 已存在于当前单位的': '{0} already exists on the current unit in ',
+    '技能{0}运行时实例读回 {1}，不是 {2}': 'Ability {0} runtime instance read back {1}, not {2}',
+    '当前选中单位没有字段：{0}': 'The selected unit has no field: {0}',
+    '字段不可写：{0}': 'Field is not writable: {0}',
+    '物品创建返回 {0} 个，但句柄列表有 {1} 个': 'Item creation returned {0}, but the handle list has {1}',
+    '当前选中单位的物品栏 {0} 为空': 'Inventory slot {0} of the selected unit is empty',
+    '物品槽{0}缺少 item 对象地址，不能调用物品数量 native handler': 'Item slot {0} has no item object address; the item count native handler cannot be called',
+    '内部 UnitAddItemToSlot 写入后 native 读回 {0}，不是 {1}；新 item=0x{2}': 'After the internal UnitAddItemToSlot write, native readback is {0}, not {1}; new item=0x{2}',
+    '资源目录返回 {0} 个，期望 {1} 个': 'The resource catalog returned {0} entries; {1} were expected',
+    '物品字段写入后读回不一致：{0}!={1}': 'The item field read back after writing does not match: {0}!={1}',
+    'GetPlayerId 返回异常玩家槽：{0}': 'GetPlayerId returned an invalid player slot: {0}',
+    'SetPlayerState native 写入失败：{0}': 'The SetPlayerState native write failed: {0}',
+    'SetPlayerState 写入人口上限后读回 {0}，不是 {1}': 'After SetPlayerState wrote the food limit, it read back {0}, not {1}',
+    'SetPlayerState 写入当前人口后读回 {0}，不是 {1}': 'After SetPlayerState wrote the current food, it read back {0}, not {1}',
+    'native 资源写入读回不一致：state={0} expected={1} actual={2}': 'The native resource write readback does not match: state={0} expected={1} actual={2}',
+    '{0}目标为 {1}，游戏写入后读回 {2}。': '{0} target is {1}; the game read back {2} after writing.',
+    '不支持的字段类型：{0}': 'Unsupported field type: {0}',
+    'JASS 当前选择句柄无法解析：0x{0}': 'The JASS current selection handle could not be resolved: 0x{0}',
+    'JASS 返回的单位已不在当前单选中，拒绝复用历史单位：handle=0x{0} unit=0x{1}': 'The unit returned by JASS is no longer the single selected unit; reusing an earlier unit was refused: handle=0x{0} unit=0x{1}',
+    'JASS 已取得当前选择，但无法映射到可信单位对象：handle=0x{0} unit=0x{1} handle_id=0x{2}': 'JASS got the current selection, but it could not be mapped to a trusted unit object: handle=0x{0} unit=0x{1} handle_id=0x{2}',
+    '没有找到当前选中单位 handle，请在游戏里左键选中一个单位后重试{0}': 'The selected unit handle was not found. Left-click a unit in the game, then try again{0}',
+    '游戏返回的鼠标世界坐标超出范围：({0}, {1})': 'The mouse world coordinates returned by the game are out of range: ({0}, {1})',
+    '引擎瞬移返回不完整：count={0} completed={1} changed={2}': 'The engine teleport returned an incomplete result: count={0} completed={1} changed={2}',
+    '引擎瞬移坐标读回无效：({0},{1})': 'The engine teleport coordinates read back are invalid: ({0},{1})',
+    '金矿剩余金币范围为 0 到 {0}': 'The remaining gold of a gold mine ranges from 0 to {0}',
+    '第 {0} 层原生天赋记录无法识别，本次只保存装备': 'The native talent record of tier {0} could not be recognized; only the equipment was saved',
+    '{0} 的字段 +0x{1} 缺少唯一的原生写入接口': 'Field +0x{1} of {0} has no unique native write interface',
+    '{0} 第 {1} 级包含不能安全合并的非数值效果，已保留已有天赋': '{0} level {1} contains non-numeric effects that cannot be merged safely; the existing talents were kept',
+    '请先让当前英雄学会 {0}，再追加同层强化天赋': 'Have the current hero learn {0} first, then add a boosting talent from the same tier',
+    '操作失败（{0}）': 'Operation failed ({0})',
+    '读取 {0} 失败：{1}': 'Reading {0} failed: {1}',
+}
+
+# Titles and detail rows of the error dialogs (see localized_details in war3_error_messages.py).
+_EN_TRANSLATIONS.update({
+    '这件物品未执行修改': 'This item was not changed',
+    '背包已添加，日志记录有问题': 'Backpack added, but the log could not be fully written',
+    '套装位置已恢复，部分结果需要检查': 'Loadout slots restored; some results need checking',
+    '天赋已部分处理': 'Talents partly processed',
+    '部分全局快捷键无法启用': 'Some global hotkeys could not be enabled',
+    '全局快捷键注册失败': 'Global hotkey registration failed',
+    '装备使用次数': 'Equipment charges',
+    '套装操作': 'Loadout operation',
+    '全局快捷键': 'Global hotkeys',
+    '补齐背包定义': 'Add backpack definitions',
+    '批量读取有单位未读完整': 'Some units were not fully read',
+    '存档列表只读取了部分内容': 'The save list was only partly read',
+    '当前英雄资料只读取了部分内容': 'The current hero data was only partly read',
+    '快捷键选项已保存，注册未完成': 'Hotkey options saved; registration did not finish',
+    '读取存档目录': 'Save folder scan',
+    '后续字段未执行': 'Remaining fields not processed',
+    '目录读取完成，部分字段需要注意': 'Catalog read; some fields need attention',
+    '地图功能脚本未能完成': 'The map feature script did not finish',
+    '地图功能脚本': 'Map feature script',
+    '脚本语法或接口检查未通过。': 'The script failed the syntax or interface check.',
+    '技能效果': 'Ability effects',
+    '中止步骤': 'Stopped step',
+    '辅助菜单目录': 'Helper menu catalog',
+    '该章节目录使用自带基础资料；火龙脚本继续注入，原物编保持不变。': 'This chapter catalog uses its own base data; the Fire Dragon script is still injected and the original object data is unchanged.',
+    '未输出最终副本，原文件可继续使用。': 'No final copy was written; the original file can still be used.',
+    '辅助对象目录': 'Helper object catalog',
+    '已继续注入火龙；目录使用自带基础资料，原图对象文件不作修改。': 'Fire Dragon was still injected; the catalog uses its own base data and the original map object files are not modified.',
+    '语法不符合 JASS 规则。': 'The syntax does not follow JASS rules.',
+    '名称与已有声明或保留类型重复。': 'The name duplicates an existing declaration or reserved type.',
+    '未通过参数类型、返回值或语法检查，详细记录见日志。': 'Failed the parameter type, return value or syntax check; see the log for details.',
+    '脚本没有通过语法或类型检查，详细记录见日志。': 'The script failed the syntax or type check; see the log for details.',
+    '普通金矿': 'Gold mine',
+    '闹鬼金矿': 'Haunted gold mine',
+    '缠绕金矿': 'Entangled gold mine',
+    '自定义金矿': 'Custom gold mine',
+})
+_EN_ERROR_TEMPLATES.update({
+    '{0}有技能未添加': '{0}: some abilities were not added',
+    '{0}部分完成': '{0} partly completed',
+    '目标组 {0}': 'Target group {0}',
+    '第 {0} 个单位': 'Unit {0}',
+    '方案保存 {0}，游戏中读到 {1}。': 'The plan saved {0}; the game reads {1}.',
+    '第 {0} 个跳过的目标': 'Skipped target {0}',
+    '第 {0} 个选中单位': 'Selected unit {0}',
+    '{0}（{1} 项）': '{0} ({1} entries)',
+    '施加技能效果在 {0} 中止': 'Applying ability effects stopped at {0}',
+    '文字编号 {0} 没有有效内容；已保留原编号。': 'Text ID {0} has no valid content; the original ID was kept.',
+    '第 {0} 行：{1}': 'Line {0}: {1}',
+    '调用了未声明函数 {0}，可能依赖其他游戏接口或插件。': 'Calls the undeclared function {0}, which may depend on other game interfaces or plugins.',
+    '使用了未声明变量 {0}。': 'Uses the undeclared variable {0}.',
+    '{0}：脚本语法或接口检查未通过，原文件已保留。': '{0}: The script failed the syntax or interface check; the original file was kept.',
+    '完整检查记录：{0}': 'Full check log: {0}',
+})
+
+# Progress texts of the background jobs (see localized_job_state in war3_error_messages.py).
+_EN_TRANSLATIONS.update({
+    '已停止，尚未处理。': 'Stopped before processing.',
+    '部分目录字段未能完整读取；其他条目已保留，可以继续检索和导出。': 'Some catalog fields could not be fully read; the other entries were kept and can still be searched and exported.',
+})
+_EN_ERROR_TEMPLATES.update({
+    '文件校验完成：共 {0} 个章节，补齐 {1} 个章节。请使用新副本重新进入地图。': 'File check complete: {0} chapters, {1} completed. Use the new copy to enter the map again.',
+    '地图功能处理结束：成功 {0} 个，失败 {1} 个。请使用成功副本进入游戏；通用功能无需修改器继续运行。': 'Map feature processing finished: {0} succeeded, {1} failed. Use a successful copy to enter the game; the general features keep running without the trainer.',
+})
+
+# Texts of the Tk panels (see ui_text_choice).
+_EN_TRANSLATIONS.update({
+    '技能取自官方 3.0 战役英雄的技能列表；不同地图可能修改同代码的效果。': 'Abilities come from the official 3.0 campaign hero ability lists; a map may change the effect of the same code.',
+})
+_EN_ERROR_TEMPLATES.update({
+    '槽位 {0}': 'Slot {0}',
+    '文件校验完成：共 {0} 个章节，补齐 {1} 个章节。完整输出路径见下方。': 'File verification complete: {1} of {0} chapters updated. The complete output path is below.',
+    '正在处理第 {0}/{1} 个章节：{2}': 'Processing chapter {0}/{1}: {2}',
+    '找到 {0} 个存档／缓存文件，选择一个后读取。': 'Found {0} save/cache files; select one to read.',
+    '已读取 {0} 个展示字段，{1} 个保存单位／当前英雄。': 'Read {0} displayed fields and {1} stored units / current heroes.',
+    '部分字段未读出，诊断日志：{0}': 'Some fields were unavailable; diagnostic log: {0}',
+    '找到 {0} 个存档码或片段。': 'Found {0} code candidates or fragments.',
+    '{0} 个文件未读出，诊断日志：{1}': '{0} files failed; diagnostic log: {1}',
+    '已读取 {0} MB，找到 {1} 个候选。': 'Read {0} MB; found {1} candidates.',
+    '已导出：{0}': 'Exported: {0}',
+    '已导出提取结果：{0}': 'Exported results: {0}',
+    '下载链接：{0}': 'Download: {0}',
+    '来源：Warcraft III {0} 官方中文装备数据，共 {1} 件。可搜索名称、代码或效果；各地图实际支持的物品可能不同。': 'Source: official Chinese equipment data of Warcraft III {0}, {1} items. Search by name, code or effect; the items a map supports may differ.',
+})
+
 _EN_REPLACEMENTS = tuple(
     sorted(_EN_TRANSLATIONS.items(), key=lambda item: len(item[0]), reverse=True)
 )
+
+
+# French: the French text where it exists, otherwise the English one, never the Chinese.
+from war3_ui_i18n_fr import _FR_ERROR_TEMPLATES, _FR_FROM_ENGLISH, _FR_TRANSLATIONS  # noqa: E402
+
+_CJK = re.compile("[\u4e00-\u9fff]")
+# A file or folder path: absolute, or with folders and an extension, and no Chinese punctuation.
+_PATH = re.compile(r"^(?:[A-Za-z]:)?[\\/]|^[^，。；：\s]*[\\/][^，。；：]*\.\w{1,5}$")
+_TEMPLATE_FIELD = re.compile(r"\{(\d+)\}")
+
+
+def _compile_error_templates(templates: dict[str, str]) -> tuple:
+    """Turn « 字段写入后读回不一致：{0}!={1} » keys into anchored patterns, most specific first.
+
+    Each numbered field matches the shortest text up to the next fixed part; a field at the
+    end takes the rest of the message. A template ending with fixed text matches the start of a
+    longer message, whose remainder is translated separately (messages built by concatenation).
+    Fields stay on one line, so a multi-line text is translated line by line instead.
+    """
+
+    compiled = []
+    for chinese, translated in templates.items():
+        parts = _TEMPLATE_FIELD.split(chinese)
+        literals, fields = parts[0::2], [int(number) for number in parts[1::2]]
+        pattern = re.escape(literals[0])
+        for index, literal in enumerate(literals[1:]):
+            last = index == len(fields) - 1 and not literal
+            pattern += ("(.*)" if last else "(.*?)") + re.escape(literal)
+        if literals[-1]:
+            pattern += "(?P<rest>.*)"
+        compiled.append((re.compile(pattern + r"\Z"), fields, translated, len("".join(literals))))
+    compiled.sort(key=lambda entry: entry[3], reverse=True)
+    return tuple(entry[:3] for entry in compiled)
+
+
+_EN_ERROR_PATTERNS = _compile_error_templates(_EN_ERROR_TEMPLATES)
+_FR_ERROR_PATTERNS = _compile_error_templates({**_EN_ERROR_TEMPLATES, **_FR_ERROR_TEMPLATES})
+
+_FR_TRANSLATIONS.update(_talent_tree_names("fr"))
+_FR_WITH_FALLBACK = {**_EN_TRANSLATIONS, **_FR_TRANSLATIONS}
+_FR_REPLACEMENTS = tuple(
+    sorted(_FR_WITH_FALLBACK.items(), key=lambda item: len(item[0]), reverse=True)
+)
+# Entries ending with a colon introduce a value or another message (« 单位字段： »).
+_EN_LEAD_INS = tuple(sorted((key for key in _EN_TRANSLATIONS if key.endswith("：")), key=len, reverse=True))
+_FR_LEAD_INS = tuple(sorted((key for key in _FR_WITH_FALLBACK if key.endswith("：")), key=len, reverse=True))
+# French for a text the code writes in English directly (see ui_text_choice).
+_FR_BY_ENGLISH = {
+    _EN_TRANSLATIONS[key]: french for key, french in _FR_TRANSLATIONS.items() if key in _EN_TRANSLATIONS
+}
+_FR_BY_ENGLISH.update(_FR_FROM_ENGLISH)
+_FR_PUNCTUATION_TRANSLATIONS = str.maketrans(
+    {
+        "，": ", ",
+        "；": "\u00a0; ",
+        "：": "\u00a0: ",
+        "。": ".",
+        "？": "\u00a0?",
+        "（": "(",
+        "）": ")",
+        "“": "«\u00a0",
+        "”": "\u00a0»",
+    }
+)
+
+
+def ui_translations(language: str) -> dict[str, str]:
+    """The table the web interface uses for backend text: Chinese source to display text."""
+
+    if language == "fr":
+        return _FR_WITH_FALLBACK
+    if language == "en":
+        return _EN_TRANSLATIONS
+    return {}
+
+
+def ui_text_choice(language: str, chinese: str, english: str) -> str:
+    """Pick between a Chinese and an English text written in code.
+
+    French uses the French table entry of that English text, else the French entry or template
+    of the Chinese text, else the English text, so a French interface never falls back to Chinese.
+    """
+
+    if language == "zh":
+        return chinese
+    if language == "fr":
+        return _FR_BY_ENGLISH.get(english) or _french_of_chinese(chinese) or localize_english(english, "fr")
+    return english
+
+
+def _french_of_chinese(chinese: str) -> str | None:
+    """The French entry or template of a whole Chinese text, or None; never a partial translation."""
+
+    source = chinese.strip()
+    if not _CJK.search(source):
+        return None
+    french = _FR_TRANSLATIONS.get(source)
+    if french is None and source in _EN_TRANSLATIONS:
+        french = _FR_BY_ENGLISH.get(_EN_TRANSLATIONS[source])
+    return french or _translate_error_template(source, "fr")
+
+
+def localize_english(text: object, language: str) -> str:
+    """Return the French version of an English text written in code when the interface is French.
+
+    Multi-line texts are translated line by line, keeping list markers and indentation, and a
+    line without a French entry stays in English. A sentence whose entry lacks the final full
+    stop the error dialogs add is still found. Other languages get the text unchanged.
+    """
+
+    source = "" if text is None else str(text)
+    if language != "fr" or not source:
+        return source
+
+    def sentence(body: str) -> str:
+        exact = _FR_BY_ENGLISH.get(body)
+        if exact is not None:
+            return exact
+        if body.endswith(".") and body[:-1] in _FR_BY_ENGLISH:
+            french = _FR_BY_ENGLISH[body[:-1]]
+            return french if french.endswith((".", "!", "?", "»")) else french + "."
+        return body
+
+    if "\n" not in source:
+        return sentence(source)
+    exact = _FR_BY_ENGLISH.get(source)
+    if exact is not None:
+        return exact
+    lines = []
+    for line in source.split("\n"):
+        body = line.lstrip(" -•*")
+        prefix = line[: len(line) - len(body)]
+        lines.append(prefix + sentence(body))
+    return "\n".join(lines)
+
+
+_LABEL_PATTERNS = (
+    (re.compile(r"^技能(\d+)(名称|可学|要求|效果类|数据缓存|缓存rawcode|实例rawcode|数据vtable)$"),
+     {
+         "名称": ("Ability {0} name", "Nom de la compétence {0}"),
+         "可学": ("Ability {0} learnable", "Compétence {0} apprenable"),
+         "要求": ("Ability {0} requirement", "Prérequis de la compétence {0}"),
+         "效果类": ("Ability {0} effect class", "Classe d’effet de la compétence {0}"),
+         "数据缓存": ("Ability {0} data cache", "Cache de données de la compétence {0}"),
+         "缓存rawcode": ("Ability {0} cached rawcode", "Rawcode en cache de la compétence {0}"),
+         "实例rawcode": ("Ability {0} instance rawcode", "Rawcode d’instance de la compétence {0}"),
+         "数据vtable": ("Ability {0} data vtable", "Vtable de données de la compétence {0}"),
+     }),
+    (re.compile(r"^能力(\d+)(等级| rawcode|效果类|数据vtable|数据缓存)$"),
+     {"等级": ("Ability instance {0} level", "Niveau de l’instance de compétence {0}"),
+      " rawcode": ("Ability instance {0} rawcode", "Rawcode de l’instance de compétence {0}"),
+      "效果类": ("Ability instance {0} effect class", "Classe d’effet de l’instance de compétence {0}"),
+      "数据vtable": ("Ability instance {0} data vtable", "Vtable de données de l’instance de compétence {0}"),
+      "数据缓存": ("Ability instance {0} data cache", "Cache de données de l’instance de compétence {0}")}),
+    (re.compile(r"^物品槽(\d+)(数量|)$"),
+     {"": ("Item slot {0}", "Emplacement d’objet {0}"),
+      "数量": ("Item slot {0} count", "Nombre dans l’emplacement d’objet {0}")}),
+)
+# « 攻击1倍率/骰面 »: weapon number followed by a field name of the translation table.
+_ATTACK_LABEL = re.compile(r"^攻击 ?(\d+)(.+)$")
+
+
+def _numbered_label(part: str, language: str, table: dict[str, str]) -> str | None:
+    """Translate a numbered field name (« 技能1名称 », « 攻击1范围 », « 物品槽2数量 »), or None."""
+
+    for pattern, names in _LABEL_PATTERNS:
+        match = pattern.match(part)
+        if match:
+            english, french = names[match[2]]
+            return (french if language == "fr" else english).format(match[1])
+    match = _ATTACK_LABEL.match(part)
+    if match and match[2].strip(" -") in table:
+        field = match[2].strip(" -")
+        # « 范围 » alone reads as a scope elsewhere; on a weapon it is the attack range.
+        name = ("Portée" if language == "fr" else "Range") if field == "范围" else table[field]
+        name = name[:1].upper() + name[1:]
+        return f"Attaque {match[1]} – {name}" if language == "fr" else f"Attack {match[1]} – {name}"
+    return None
+
+
+def localize_label(text: object, language: str) -> str:
+    """Translate a label path such as « 当前英雄 / Hctr / 玩家 1 » segment by segment.
+
+    Each segment separated by « / » is looked up whole, then as a known word followed by a
+    value (« 经典物品栏 2 », « 技能 AHbz »). Segments without a known translation, such as
+    names stored by a map, are kept as they are rather than half translated.
+    """
+
+    source = "" if text is None else str(text)
+    if language not in ("en", "fr") or not source:
+        return source
+    table = ui_translations(language)
+
+    def segment(part: str) -> str:
+        if part in table:
+            return table[part]
+        numbered = _numbered_label(part, language, table)
+        if numbered is not None:
+            return numbered
+        if " " in part:
+            head, rest = part.split(" ", 1)
+            if head in table:
+                return table[head] + " " + segment(rest)
+            head, tail = part.rsplit(" ", 1)
+            if head in table:
+                return table[head] + " " + tail
+        return part
+
+    return " / ".join(segment(part) for part in source.split(" / "))
+
+
+def _translate_error_template(source: str, language: str) -> str | None:
+    """Translate a message raised with an f-string, or return None when no template matches.
+
+    Field values that contain Chinese (a label, a nested exception message) are translated in
+    turn; numbers, codes and addresses are kept as they are. A value that would still mix
+    Chinese and translated words is translated by known label segments only.
+    """
+
+    if not _CJK.search(source):
+        return None
+    for pattern, fields, translated in (_FR_ERROR_PATTERNS if language == "fr" else _EN_ERROR_PATTERNS):
+        match = pattern.match(source)
+        if match is None:
+            continue
+        values = {}
+        for group, number in enumerate(fields, start=1):
+            value = match.group(group)
+            if _CJK.search(value) and not _PATH.search(value):
+                translated_value = translate_ui_text(value, language)
+                value = localize_label(value, language) if _CJK.search(translated_value) else translated_value
+            values[number] = value
+        text = _TEMPLATE_FIELD.sub(lambda field: values[int(field[1])], translated)
+        rest = match.groupdict().get("rest")
+        return text + translate_ui_text(rest, language) if rest else text
+    return None
+
+
+def localize_display_text(text: object, language: str) -> str:
+    """Prepare a message the page shows as it is, in the interface language.
+
+    Chinese is replaced only by a complete translation, since the page can still translate a
+    whole known Chinese text; an English text written in code gets its French version.
+    """
+
+    source = "" if text is None else str(text)
+    if language not in ("en", "fr") or not source:
+        return source
+    if not _CJK.search(source):
+        return localize_english(source, language)
+    translated = translate_ui_text(source, language)
+    return source if _CJK.search(translated) else translated
+
+
+def translate_detail_label(text: object, language: str) -> str:
+    """Translate a short label of an error dialog: a title, or the target of a detail row.
+
+    Only whole entries, templates and known label segments are translated, so a map, file or
+    unit name stored in Chinese is kept as it is rather than translated word by word.
+    """
+
+    source = "" if text is None else str(text)
+    if language not in ("en", "fr") or not _CJK.search(source):
+        return source
+    table = ui_translations(language)
+    if source in table:
+        return table[source]
+    templated = _translate_error_template(source, language)
+    return templated if templated is not None else localize_label(source, language)
+
+
+def translate_error_message(text: object, language: str) -> str:
+    """Translate an exception message for an error dialog, ending it as a sentence.
+
+    The message is looked up whole, then without its final full stop, then as an f-string
+    template; other languages than English and French get the text unchanged.
+    """
+
+    source = "" if text is None else str(text)
+    if language not in ("en", "fr") or not source:
+        return source
+    table = ui_translations(language)
+    core = source.rstrip("。.")
+    for candidate in (source, core, core + "。"):
+        if candidate in table:
+            translated = table[candidate]
+            break
+    else:
+        translated = translate_ui_text(source, language)
+    translated = translated.rstrip()
+    if translated and not translated.endswith((".", "!", "?", "»")):
+        translated += "."
+    return translated
 
 
 def translate_ui_text(text: object, language: str) -> str:
     """Translate display text without changing any trainer data or keys."""
 
     source = "" if text is None else str(text)
-    if language != "en" or not source:
+    if language not in ("en", "fr") or not source:
         return source
-    exact = _EN_TRANSLATIONS.get(source)
+    table, replacements, punctuation = (
+        (_FR_WITH_FALLBACK, _FR_REPLACEMENTS, _FR_PUNCTUATION_TRANSLATIONS)
+        if language == "fr"
+        else (_EN_TRANSLATIONS, _EN_REPLACEMENTS, _PUNCTUATION_TRANSLATIONS)
+    )
+    exact = table.get(source)
     if exact is not None:
         return exact
+    # Numbered field names would otherwise be glued word by word (« Compétence1Nom »).
+    numbered = _numbered_label(source, language, table)
+    if numbered is not None:
+        return numbered
+    templated = _translate_error_template(source, language)
+    if templated is not None:
+        return templated
+    if "\n" in source:
+        return "\n".join(translate_ui_text(line, language) for line in source.split("\n"))
+    # « 单位字段：操作失败（7） »: a known lead-in followed by another message translated whole.
+    for prefix in (_FR_LEAD_INS if language == "fr" else _EN_LEAD_INS):
+        rest = source[len(prefix):]
+        if source.startswith(prefix) and _CJK.search(rest):
+            return table[prefix] + (rest if _PATH.search(rest) else translate_ui_text(rest, language))
     translated = source
-    for chinese, english in _EN_REPLACEMENTS:
+    for chinese, english in replacements:
         if chinese in translated:
             translated = translated.replace(chinese, english)
-    return translated.translate(_PUNCTUATION_TRANSLATIONS)
+    return translated.translate(punctuation)

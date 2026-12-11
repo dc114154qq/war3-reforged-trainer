@@ -9,7 +9,7 @@ import threading
 import inspect
 from contextlib import contextmanager
 from contextvars import ContextVar
-from functools import wraps
+from functools import lru_cache, wraps
 from pathlib import Path
 from typing import Any, Callable
 
@@ -22,8 +22,10 @@ from war3_artifact_plan import (
     DEFAULT_ARTIFACT_CODES,
     ArtifactPlanError,
 )
-from war3_id_catalog import CATALOG_COUNTS, search_id_entries, upgrade_max_level
+from war3_id_catalog import CATALOG_COUNTS, ID_CATALOG, search_id_entries, upgrade_max_level
+from war3_id_catalog_fr import CATEGORIES as FRENCH_CATEGORIES, SOURCE as FRENCH_CATALOG_SOURCE, french_entry
 from war3_field_labels import ability_field_search_text, item_field_search_text
+from war3_ui_i18n import SUPPORTED_UI_LANGUAGES, localize_english, localize_label, ui_text_choice, ui_translations
 from war3_new_equipment_catalog import EQUIPMENT
 
 
@@ -79,12 +81,42 @@ def search_equipment(query: str, entries=EQUIPMENT):
         row['code'] + ' ' + row['name'] + ' ' + row['description']).casefold() for term in terms))
 
 from war3_hero_skill_catalog import HEROES, SKILLS
+from war3_3_catalog_translations import (EQUIPMENT as EQUIPMENT_TEXT, HEROES as HERO_TEXT, SKILLS as SKILL_TEXT,
+                                         TALENTS as TALENT_TEXT)
 
 ALL_HEROES = '全部角色'
 
+
+@lru_cache(maxsize=None)
+def localized_equipment(language: str):
+    """3.0 equipment rows with the game's own name and tooltip in `language`; Chinese otherwise."""
+    texts = EQUIPMENT_TEXT.get(language)
+    return EQUIPMENT if texts is None else tuple({**row, **texts.get(row['code'], {})} for row in EQUIPMENT)
+
+
+@lru_cache(maxsize=None)
+def localized_skills(language: str):
+    """3.0 hero skill rows with hero name, skill name and tooltip in `language`; Chinese otherwise."""
+    texts, heroes = SKILL_TEXT.get(language), HERO_TEXT.get(language)
+    if texts is None:
+        return SKILLS
+    return tuple({**row, 'hero': heroes.get(row['unit_code'], row['hero']), **texts.get(row['code'], {})} for row in SKILLS)
+
+
+def hero_unit_code(hero: str) -> str:
+    """Unit code of a hero given by unit code or by its name in any catalog language; '' for all heroes."""
+    if not hero or hero == ALL_HEROES:
+        return ''
+    for code, name in HEROES:
+        if hero in (code, name) or any(names.get(code) == hero for names in HERO_TEXT.values()):
+            return code
+    return hero
+
+
 def search_skills(query: str, hero: str = '', entries=SKILLS):
     terms = query.casefold().split()
-    return tuple(row for row in entries if (not hero or hero == ALL_HEROES or row['hero'] == hero) and
+    unit = hero_unit_code(hero)
+    return tuple(row for row in entries if (not unit or row['unit_code'] == unit) and
                  all(term in (row['hero'] + ' ' + row['unit_code'] + ' ' +
                               row['name'] + ' ' + row['code'] + ' ' +
                               row['description']).casefold() for term in terms))
@@ -199,7 +231,7 @@ class DesktopBridgeApi:
         cache = _failure_cache.get()
         payload = cache[id(exc)][1] if cache is not None and id(exc) in cache else None
         if payload:return payload
-        from war3_error_messages import _chain, describe_error, format_error, operation_name
+        from war3_error_messages import _chain, describe_error, format_error, localized_details, operation_name
         operation = getattr(self, '_active_api_operation', operation) if operation=='desktop_action' else operation
         language=self.port.value('ui_language')['code']
         path=next((entry.diagnostic_log_path for entry in _chain(exc)
@@ -219,13 +251,17 @@ class DesktopBridgeApi:
             active_entry=='extension_equipment_action' and operation.startswith(('save_','restore_'))
         )):
             name = action_title
-        title=getattr(exc,'user_title',None) or (f'Could not {name[0].lower()+name[1:]}' if language=='en' else f'{name}未完成')
+        from war3_ui_i18n import translate_detail_label
+        user_title=getattr(exc,'user_title',None)
+        title=(user_title and translate_detail_label(user_title,language)) or (f'{name}\u00a0: opération non terminée' if language=='fr' else
+            f'Could not {name[0].lower()+name[1:]}' if language=='en' else f'{name}未完成')
         if operation.startswith('elephant:hotkey:'):
             spec = self.port.value('hotkey_specs_by_name').get(operation.rsplit(':',1)[-1])
             if spec and not getattr(exc,'user_title',None):
-                title = ('Hotkey action did not complete' if language=='en' else '快捷键操作未完成') + f' · {spec.label}'
+                title = ui_text_choice(language, '快捷键操作未完成', 'Hotkey action did not complete') + f' · {spec.label}'
         message=format_error(exc,language,diagnosis=diagnosis)
-        notice=self.port.publish_error(message,title=title,log_path=path or '',details=getattr(exc,'user_details',None),
+        details=localized_details(getattr(exc,'user_details',None),language)
+        notice=self.port.publish_error(message,title=title,log_path=path or '',details=details,
             diagnosis={**diagnosis,'logSaveFailed':bool(getattr(exc,'log_write_error',None) and not path)},
             context='map_catalog' if operation=='map_object_catalog' else '')
         payload=dict(success=False,error=message,logPath=notice['logPath'],notificationId=notice['id'],notice=notice)
@@ -317,8 +353,9 @@ class DesktopBridgeApi:
         import re
         if re.search(r'\{\s*["\']|engine24268=|Traceback',text):
             text=re.split(r'\{\s*["\']|engine24268=|Traceback',text,maxsplit=1)[0].strip(' ;；:：,，\n')
-            return text[:180] or ('Operation finished; details are in the log.' if self.port.value('ui_language')['code']=='en' else '操作已结束，详细记录见日志。')
-        return text
+            return text[:180] or ui_text_choice(self.port.value('ui_language')['code'],
+                '操作已结束，详细记录见日志。', 'Operation finished; details are in the log.')
+        return localize_english(text, self.port.value('ui_language')['code'])
 
     def connect_process(self, pid: int | None = None) -> dict[str, Any]:
         if pid is not None:
@@ -361,7 +398,7 @@ class DesktopBridgeApi:
         return {"success": True, "enabled": enabled, "status": self.port.value('elephant_hotkey_status').get()}
 
     def set_ui_language(self, lang: str, remember: bool = True) -> dict[str, Any]:
-        if lang in ("zh", "en"):
+        if lang in SUPPORTED_UI_LANGUAGES:
             if remember:
                 self.app.save_ui_preferences(language=lang)
             self.port.value("ui_language")["code"] = lang
@@ -370,9 +407,8 @@ class DesktopBridgeApi:
             if self.port.window and hasattr(self.port.window,'set_title'):
                 from war3_metadata import trainer_window_title
                 self.port.window.set_title(trainer_window_title(lang))
-            from war3_ui_i18n import _EN_TRANSLATIONS
-            return {"success": True, "language": lang, 'translations': _EN_TRANSLATIONS}
-        raise ValueError('所选语言不受支持，请选择简体中文或英语。')
+            return {"success": True, "language": lang, 'translations': ui_translations(lang)}
+        raise ValueError('所选语言不受支持，请选择简体中文、英语或法语。')
 
     # =========================================================================
     # 2. Player Resources
@@ -783,6 +819,7 @@ class DesktopBridgeApi:
                                       for name, record in plans.items() if 'backpack' in record},
             'currentLoadoutChoice': choice,
             'talentChoices': list(getattr(self.port.value('extension_talent_choice_box'), 'values', ())),
+            'talentNames': TALENT_TEXT.get(self.port.value('ui_language')['code'], TALENT_TEXT['en']),
             'loadoutWarnings': {key: value for key, value in (self.port.value('state').get('extension_snapshot') or {}).items()
                                 if key in ('loadout_charge_mismatches', 'loadout_postcondition_warning', 'loadout_talents', 'loadout_talent_summary', 'talent_display_warning')},
         }
@@ -929,7 +966,7 @@ class DesktopBridgeApi:
         return self._definition_jobs.start_batch(map_paths,output_folder,mode)
 
     def get_backpack_definition_progress(self,job_id: str=''):
-        return self._definition_jobs.snapshot(job_id)
+        return self._localized_job(self._definition_jobs.snapshot(job_id))
 
     def cancel_backpack_definitions(self,job_id: str=''):
         return self._definition_jobs.cancel(job_id)
@@ -1317,13 +1354,18 @@ class DesktopBridgeApi:
         return self._map_script_jobs.start(paths, output_folder, config.data(), combined)
 
     def get_map_script_progress(self, job_id: str=''):
-        return self._map_script_jobs.snapshot(job_id)
+        return self._localized_job(self._map_script_jobs.snapshot(job_id))
 
     def cancel_map_scripts(self, job_id: str=''):
         return self._map_script_jobs.cancel(job_id)
 
     def get_map_catalog_progress(self, job_id: str = ''):
-        return self._map_catalog_jobs.snapshot(job_id)
+        return self._localized_job(self._map_catalog_jobs.snapshot(job_id))
+
+    def _localized_job(self, state):
+        """Job progress with its errors and detail rows in the interface language."""
+        from war3_error_messages import localized_job_state
+        return localized_job_state(state, self.port.value('ui_language')['code'])
 
     def cancel_map_catalog(self, job_id: str = ''):
         return self._map_catalog_jobs.cancel(job_id)
@@ -1346,17 +1388,34 @@ class DesktopBridgeApi:
     def search_id_catalog(self, kind: str, query: str = "") -> dict[str, Any]:
         if kind not in ("item", "ability", "unit", "upgrade"):
             raise ValueError('此资料分类不可用，请从单位、物品、技能或科技中重新选择。')
+        language = self.port.value('ui_language')['code']
         matches = search_id_entries(kind, query)
+        if language == 'fr' and query.strip():
+            # French names and descriptions are searched too, in catalog order.
+            needle = query.strip().casefold()
+            found = set(matches)
+            matches = tuple(entry for entry in ID_CATALOG.get(kind, ()) if entry in found
+                            or any(needle in text.casefold() for text in french_entry(kind, entry.rawcode)))
+
+        def row_for(row):
+            name_fr, description_fr = french_entry(kind, row.rawcode) if language == 'fr' else ('', '')
+            if language == 'zh':
+                category, description = row.category_zh, row.description_zh or row.description_en
+                source = row.description_source
+            elif language == 'fr':
+                category = FRENCH_CATEGORIES.get(row.category_en, row.category_en)
+                description = description_fr or row.description_en or row.description_zh
+                source = FRENCH_CATALOG_SOURCE
+            else:
+                category, description = row.category_en, row.description_en or row.description_zh
+                source = 'Warcraft III 3.0.1.24371 base game data'
+            return {"rawcode": row.rawcode, "name_zh": row.name_zh, "name_en": row.name_en, "name_fr": name_fr,
+                    "category": category, "description": description, "descriptionSource": source,
+                    "descriptionPartial": row.description_partial,
+                    **({"maxLevel": upgrade_max_level(row)} if kind == "upgrade" else {})}
+
         # Limit matches to 200 for fast serialization
-        rows = [
-            {"rawcode": row.rawcode, "name_zh": row.name_zh, "name_en": row.name_en,
-             "category": row.category_en if self.port.value('ui_language')['code']=='en' else row.category_zh,
-             "description": (row.description_en or row.description_zh) if self.port.value('ui_language')['code']=='en' else (row.description_zh or row.description_en),
-             "descriptionSource": 'Warcraft III 3.0.1.24371 base game data' if self.port.value('ui_language')['code']=='en' else row.description_source,
-             "descriptionPartial": row.description_partial,
-             **({"maxLevel": upgrade_max_level(row)} if kind == "upgrade" else {})}
-            for row in matches[:200]
-        ]
+        rows = [row_for(row) for row in matches[:200]]
         return {
             "kind": kind,
             "totalCount": CATALOG_COUNTS.get(kind, 0),
@@ -1366,7 +1425,7 @@ class DesktopBridgeApi:
 
 
     def search_3_equipment(self, query: str = "") -> dict[str, Any]:
-        matches = search_equipment(query)
+        matches = search_equipment(query, localized_equipment(self.port.value('ui_language')['code']))
         rows = [
             {"name": row["name"], "code": row["code"], "description": row["description"]}
             for row in matches[:200]
@@ -1378,14 +1437,18 @@ class DesktopBridgeApi:
         }
 
     def search_3_hero_skills(self, hero: str = "", query: str = "") -> dict[str, Any]:
-        matches = search_skills(query, hero)
+        language = self.port.value('ui_language')['code']
+        matches = search_skills(query, hero, localized_skills(language))
         rows = [
-            {"hero": row["hero"], "name": row["name"], "code": row["code"], "levels": row["levels"], "description": row["description"]}
+            {"hero": row["hero"], "unitCode": row["unit_code"], "name": row["name"], "code": row["code"],
+             "levels": row["levels"], "description": row["description"]}
             for row in matches[:200]
         ]
-        hero_names = ["全部角色"] + [name for _, name in HEROES]
+        names = HERO_TEXT.get(language, {})
+        hero_options = [{"code": code, "name": names.get(code, name)} for code, name in HEROES]
         return {
-            "heroes": hero_names,
+            "heroes": [ALL_HEROES] + [option["name"] for option in hero_options],
+            "heroOptions": hero_options,
             "totalCount": len(SKILLS),
             "matchCount": len(matches),
             "rows": rows,
@@ -1501,13 +1564,25 @@ class DesktopBridgeApi:
         except Exception as err:
             return self._failure(err)
 
+    def _archive_rows(self, result) -> list[dict[str, Any]]:
+        """Save and live-hero rows, with their labels in the interface language."""
+        language = self.port.value('ui_language')['code']
+        rows = []
+        for scope, key, kind, value in self.services.display_rows(result):
+            if isinstance(value, str) and '；充能 ' in value and language != 'zh':
+                item, charges = value.rsplit('；充能 ', 1)
+                value = f'{item}\u00a0; charges\u00a0: {charges}' if language == 'fr' else f'{item}; charges {charges}'
+            rows.append({"scope": localize_label(scope, language), "key": localize_label(key, language),
+                         "type": kind, "value": value})
+        return rows
+
     def read_archive_file(self, file_path: str) -> dict[str, Any]:
         p = Path(file_path)
         if not p.is_file():
             return {"success": False, "error": f"文件不存在: {file_path}"}
         try:
             res = self.services.read_archive_file(p)
-            rows = [{"scope": r[0], "key": r[1], "type": r[2], "value": r[3]} for r in self.services.display_rows(res)]
+            rows = self._archive_rows(res)
             return {"success": True, "filePath": file_path, "rows": rows}
         except Exception as err:
             return self._failure(err)
@@ -1518,7 +1593,7 @@ class DesktopBridgeApi:
             return {"success": False, "error": "尚未连接游戏进程"}
         try:
             res = self.services.read_current_heroes(trainer)
-            rows = [{"scope": r[0], "key": r[1], "type": r[2], "value": r[3]} for r in self.services.display_rows(res)]
+            rows = self._archive_rows(res)
             response = {"success": True, "rows": rows}
             if res.get('warnings'):
                 from war3_error_messages import describe_error

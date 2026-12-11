@@ -4,7 +4,7 @@ import { useCommands } from '../state/commands'
 import { num } from '../state/resources'
 import { useSystem } from '../state/system'
 import { rawcodeOf, useUnit } from '../state/unit'
-import { useT } from '../i18n'
+import { pickName, useT } from '../i18n'
 import s from './Console.module.css'
 
 /** Hero type ids start with a capital letter in Warcraft III (Hpal, Obla, Ulic, Edem). */
@@ -106,7 +106,7 @@ function UnitInfo({ fresh }: { fresh: boolean }) {
   }
 
   const name = names[code]
-  const display = (language === 'en' ? name?.en : name?.zh) || name?.zh || code
+  const display = pickName(name, language) || code
   const hp = num(unit.hp.current) ?? 0
   const hpMax = num(unit.hp.max) ?? 0
   const mp = num(unit.mp.current) ?? 0

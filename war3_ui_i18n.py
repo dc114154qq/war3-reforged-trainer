@@ -1907,6 +1907,21 @@ _EN_TRANSLATIONS.update({
         'Write the unit type ID separately, then read the unit again before editing other fields.',
 })
 
+def _talent_tree_names() -> dict[str, str]:
+    """English labels of the official talent trees and backpacks, from the game's own hero names."""
+    from war3_3_catalog_translations import TALENT_TREES
+    from war3_3_extension_catalog import OFFICIAL_BACKPACKS, TALENT_CONTROLLERS
+
+    english = TALENT_TREES["en"]
+    names = {name: english[code] for code, (name, _tiers) in TALENT_CONTROLLERS.items() if code in english}
+    # Backpack choices read "<hero> (<item code>)" and are matched whole by the frontend.
+    names.update({f"{name} ({item})": f"{english[code]} ({item})"
+                  for item, (name, code) in OFFICIAL_BACKPACKS.items() if code in english})
+    return names
+
+
+_EN_TRANSLATIONS.update(_talent_tree_names())
+
 _EN_REPLACEMENTS = tuple(
     sorted(_EN_TRANSLATIONS.items(), key=lambda item: len(item[0]), reverse=True)
 )

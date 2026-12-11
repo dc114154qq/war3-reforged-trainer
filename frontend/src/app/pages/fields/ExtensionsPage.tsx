@@ -42,6 +42,9 @@ export default function ExtensionsPage() {
 
   const talent = snap.talents.find(r => r._iid === talentId)
   const choices = talent?.choiceCodes ?? []
+  /** Follow each known talent code with its name from the game data, e.g. "GT3a Into the Fray!". */
+  const talentText = (text: string) => text.replace(/\b[A-Z][A-Za-z0-9]{3}\b/g,
+    code => (snap.talentNames?.[code] ? `${code} ${snap.talentNames[code].name}` : code))
   const names = useCatalogNameMap('item', [...snap.bag, ...snap.equipment].map(r => r.rawcode).filter(Boolean))
   const equipBusy = Object.entries(pending).some(([k, v]) => v && (k.startsWith('equip-') || k.startsWith('talent-')))
   const talentBusy = equipBusy
@@ -186,7 +189,7 @@ export default function ExtensionsPage() {
               label={t('官方背包装备')}
               value={backpack}
               onChange={e => setBackpack(e.target.value)}
-              options={snap.officialBackpacks.map(b => ({ value: b, label: b }))}
+              options={snap.officialBackpacks.map(b => ({ value: b, label: t(b) }))}
               disabled={!snap.officialBackpacks.length}
             />
             <Button disabled={!connected || !backpack} onClick={() => void bag('add_official_backpack', { choice: backpack })}>{t('添加官方背包装备')}</Button>
@@ -263,16 +266,16 @@ export default function ExtensionsPage() {
           empty={t('没有检测到英雄天赋树。')}
           maxHeight={260}
           columns={[
-            { key: 'hero', label: t('天赋树归属'), width: '140px', render: r => <strong>{r.hero}</strong> },
+            { key: 'hero', label: t('天赋树归属'), width: '140px', render: r => <strong>{t(r.hero)}</strong> },
             { key: 'tier', label: t('层级'), width: '60px', render: r => `T${r.tier}` },
-            { key: 'choices', label: t('候选天赋'), mono: true },
+            { key: 'choices', label: t('候选天赋'), render: r => talentText(r.choices) },
             { key: 'selected', label: t('已选择'), width: '240px', render: r => r.selected || t('（未点）') },
           ]}
         />
         <Row className={s.talentPick}>
-          <span className={s.tierLabel}>{talent ? `${talent.hero}　T${talent.tier}` : t('先读取扩展状态，再在上面选一层天赋。')}</span>
+          <span className={s.tierLabel}>{talent ? `${t(talent.hero)}　T${talent.tier}` : t('先读取扩展状态，再在上面选一层天赋。')}</span>
           {choices.length > 0 && (
-            <PillGroup<string> label={t('选择天赋')} value={talentChoice} onChange={setTalentChoice} options={choices.map(c => ({ value: c, label: c }))} />
+            <PillGroup<string> label={t('选择天赋')} value={talentChoice} onChange={setTalentChoice} options={choices.map(c => ({ value: c, label: talentText(c), title: snap.talentNames?.[c]?.description }))} />
           )}
           <Button variant="cast" disabled={!connected || talentBusy || !choices.includes(talentChoice)} onClick={() => void talentAction('add_choice', { choice: talentChoice })}>{t('添加所选天赋')}</Button>
         </Row>

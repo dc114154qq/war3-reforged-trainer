@@ -4,6 +4,7 @@ import { Button, Checkbox, ICON_ATTRIBUTION, Icon, PillGroup, TextField } from '
 import { useSystem } from '../state/system'
 import { useNav } from '../state/nav'
 import { useT } from '../i18n'
+import type { UiLanguage } from '../../lib/types'
 import s from './SystemMenu.module.css'
 
 /**
@@ -60,11 +61,11 @@ export function SystemMenu() {
               disabled={!bridgeReady}
               onChange={e => void setHotkeysEnabled(e.target.checked)}
             />
-            <PillGroup<'zh' | 'en'>
+            <PillGroup<UiLanguage>
               label={t('界面语言')}
               value={status.language}
               onChange={lang => void setLanguage(lang)}
-              options={[{ value: 'zh', label: '中文' }, { value: 'en', label: 'English' }]}
+              options={[{ value: 'zh', label: '中文' }, { value: 'en', label: 'English' }, { value: 'fr', label: 'Français' }]}
             />
             <Button size="sm" onClick={() => useNav.getState().resetChapterOrder()}>{t('恢复默认栏目顺序')}</Button>
           </section>

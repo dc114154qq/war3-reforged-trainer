@@ -894,8 +894,16 @@ class AbilitiesFacade:
                     requested_iterations=total, failed_iteration=completed + 1,
                     reason=reason,
                 )
+                reason_en = (f"Batch duplication stopped: {completed} rounds completed and {created} valid copies kept; "
+                             f"round {completed + 1} was not confirmed, later rounds were not run, and completed copies "
+                             "are not replayed or deleted automatically.")
+                reason_fr = (f"Duplication en lot arrêtée\u00a0: {completed} tours terminés, {created} copies valides "
+                             f"conservées\u00a0; le tour {completed + 1} n’a pas été confirmé, les tours suivants n’ont pas "
+                             "été exécutés et les copies terminées ne sont ni rejouées ni supprimées automatiquement.")
                 report['batch_failures'] = tuple(report.get('batch_failures', ())) + (
-                    dict(cause, reason=reason + ' 原因：' + cause['reason']),
+                    dict(cause, reason=reason + ' 原因：' + cause['reason'],
+                         reason_en=reason_en + ' Cause: ' + cause['reason_en'],
+                         reason_fr=reason_fr + ' Cause\u00a0: ' + cause['reason_fr']),
                 )
                 exc.args = (reason + '；失败详情：' + str(exc),) + exc.args[1:]
                 raise

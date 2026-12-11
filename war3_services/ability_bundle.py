@@ -13,6 +13,7 @@ class BundleFailure:
     reason_en: str
     business_error: int
     log_path: str
+    reason_fr: str = ''
 
 
 class AbilityBundleResult(tuple):
@@ -103,15 +104,16 @@ def run_indexed_bundle(host, bundle):
                                      successful_changed=changed, skipped=failures)
                     raise
                 details = describe_error(exc, 'zh')
-                english = describe_error(exc, 'en')
                 report = exc.report
                 alias = _inventory_alias(report, rawcode)
                 if alias:
-                    details = dict(details, reason=f'请求普通背包时，游戏返回地图技能 {alias}，该项已保留并跳过。')
-                    english = dict(english, reason=f'The inventory query returned map skill {alias}; it was preserved and skipped.')
+                    details = dict(details, reason=f'请求普通背包时，游戏返回地图技能 {alias}，该项已保留并跳过。',
+                                   reason_en=f'The inventory query returned map skill {alias}; it was preserved and skipped.',
+                                   reason_fr=f'La requête d’inventaire a renvoyé la compétence de carte {alias}\u00a0; '
+                                             'elle a été conservée et ignorée.')
                 path = (report.get('operation_trace') or {}).get('log_path', '') or getattr(trace, 'log_path', '') or ''
-                failures.append(BundleFailure(rawcode, level, details['reason'], english['reason'],
-                                              report['ability_status']['error'], path))
+                failures.append(BundleFailure(rawcode, level, details['reason'], details['reason_en'],
+                                              report['ability_status']['error'], path, details['reason_fr']))
                 if trace is not None:
                     trace.record('bundle_entry_skipped', index=index, rawcode=rawcode,
                                  reason=details, execution_report=report,
@@ -137,6 +139,11 @@ def format_bundle_outcome(label, results, language='zh'):
     total = sum(result[1] for result in results)
     codes = ', '.join(dict.fromkeys(f.rawcode.to_bytes(4, 'big').decode('ascii', 'replace') for f in failures))
     paths = tuple(dict.fromkeys(result.log_path for result in results if getattr(result, 'log_path', '')))
+    if language == 'fr':
+        name = {'全被动': 'Tous les passifs', '全光环': 'Toutes les auras'}.get(label, label)
+        text = (f'{name}\u00a0: {total-len(failures)}/{total} compétences vérifiées\u00a0; {len(failures)} ignorées\u00a0; '
+                f'{changed} modifications confirmées. Ignorées\u00a0: {codes}.')
+        return text + (f' Détails\u00a0: {paths[-1]}' if paths else '')
     if language == 'en':
         name = {'全被动': 'All passives', '全光环': 'All auras'}.get(label, label)
         text = f'{name}: verified {total-len(failures)}/{total} skills; skipped {len(failures)}; confirmed changes {changed}. Skipped: {codes}.'

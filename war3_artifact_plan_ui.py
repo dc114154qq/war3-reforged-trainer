@@ -5,6 +5,7 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 from war3_artifact_plan import ArtifactPlanError, DEFAULT_ARTIFACT_CODES
+from war3_ui_i18n import ui_text_choice
 
 
 class ArtifactPlanPanel(ttk.Frame):
@@ -77,15 +78,15 @@ class ArtifactPlanPanel(ttk.Frame):
         self.refresh_status()
 
     def refresh_status(self):
-        english = self.get_language() == 'en'
+        language = self.get_language()
         error = self.settings.error or self.settings.load_error
         if error is not None:
-            text = error.message('en' if english else 'zh')
+            text = error.message(language)
         elif self.settings.saved:
-            text = ('Plan saved. It will be restored next time.' if english else '方案已保存，下次打开会自动载入。') if self._edited else (
-                    'Last saved plan loaded.' if english else '已载入上次保存的方案。')
+            text = (ui_text_choice(language, '方案已保存，下次打开会自动载入。', 'Plan saved. It will be restored next time.') if self._edited else
+                    ui_text_choice(language, '已载入上次保存的方案。', 'Last saved plan loaded.'))
         else:
-            text = ('Using the original default plan. Valid edits are saved automatically.' if english else '当前为原来的默认方案；修改正确后会自动保存。')
+            text = ui_text_choice(language, '当前为原来的默认方案；修改正确后会自动保存。', 'Using the original default plan. Valid edits are saved automatically.')
         self.status.configure(text=text)
         error = self.settings.error
         for index, entry in enumerate(self.entries, 1):
@@ -111,17 +112,17 @@ class ArtifactPlanPanel(ttk.Frame):
             plan = self.settings.snapshot()
         except ArtifactPlanError as exc:
             self.refresh_status()
-            english = self.get_language() == 'en'
-            messagebox.showerror('Item plan' if english else '装备方案', exc.message('en' if english else 'zh'), parent=self)
+            language = self.get_language()
+            messagebox.showerror(ui_text_choice(language, '装备方案', 'Item plan'), exc.message(language), parent=self)
             return
         # Captured on the GUI thread; later edits do not alter a queued request.
         self.on_apply(plan)
 
     def refresh_language(self):
-        english = self.get_language() == 'en'
+        language = self.get_language()
         for widget, zh, en in self._texts:
-            widget.configure(text=en if english else zh)
+            widget.configure(text=ui_text_choice(language, zh, en))
         for index, label in enumerate(self.slot_labels, 1):
-            label.configure(text=f'Slot {index}' if english else f'槽位 {index}')
+            label.configure(text=ui_text_choice(language, f'槽位 {index}', f'Slot {index}'))
         self.refresh_status()
         self._layout()

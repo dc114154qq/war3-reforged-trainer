@@ -1,3 +1,6 @@
+/** Interface language: Chinese (the source text), English or French. */
+export type UiLanguage = 'zh' | 'en' | 'fr';
+
 export interface SystemStatus {
   appVersion: string;
   edition: string;
@@ -9,7 +12,7 @@ export interface SystemStatus {
   bridgeProfile: number;
   hotkeysEnabled: boolean;
   statusMessage: string;
-  language: 'zh' | 'en';
+  language: UiLanguage;
 }
 
 export interface ResourceGroup {
@@ -222,6 +225,8 @@ export interface CatalogItemRow {
   rawcode: string;
   name_zh: string;
   name_en: string;
+  /** French game name, sent only when the interface is in French. */
+  name_fr?: string;
   category: string;
   /** Upgrades only: the editor's maximum level, when the catalogue records it. */
   maxLevel?: number | null;

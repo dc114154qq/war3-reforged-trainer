@@ -28,6 +28,9 @@ MANIFEST = OUT / "subset.json"
 
 WEIGHTS = {600: "SourceHanSerifCN-SemiBold.otf", 900: "SourceHanSerifCN-Heavy.otf"}
 EXTRA = "，。：；！？（）“”‘’—–−·、…《》「」『』【】０１２３４５６７８９×÷±°"
+# French, including backend messages that are not in the frontend source: accented letters,
+# guillemets and the no-break spaces placed before « : ; ! ? ».
+EXTRA += "àâäçéèêëîïôöùûüÿœæÀÂÄÇÉÈÊËÎÏÔÖÙÛÜŸŒÆ«»  "
 SOURCE_SUFFIXES = {".ts", ".tsx", ".css"}
 # Development-only sources (the mock bridge) never reach the desktop app.
 DEV = SRC / "app" / "dev"
@@ -53,6 +56,33 @@ def unicode_range(chars: str) -> str:
         if p is not None:
             start = prev = p
     return ", ".join(ranges)
+
+
+def proportional_single_quotes(font: pathlib.Path, out: pathlib.Path) -> pathlib.Path:
+    """Copy the font with ‘ and ’ mapped to their proportional glyphs.
+
+    Source Han Serif CN draws them full-width, which leaves a visible gap around the
+    apostrophe in English and French text (« d’ID »). Chinese text uses “ ” and 「 」, not
+    single curly quotes, so only these two characters are remapped, to the glyphs of the
+    font's own pwid feature.
+    """
+    from fontTools.ttLib import TTFont
+
+    tt = TTFont(font)
+    proportional = {}
+    for record in tt["GSUB"].table.FeatureList.FeatureRecord:
+        if record.FeatureTag != "pwid":
+            continue
+        for index in record.Feature.LookupListIndex:
+            for table in tt["GSUB"].table.LookupList.Lookup[index].SubTable:
+                proportional.update(getattr(table, "mapping", None) or {})
+    for table in tt["cmap"].tables:
+        for code in (0x2018, 0x2019):
+            glyph = table.cmap.get(code)
+            if glyph in proportional:
+                table.cmap[code] = proportional[glyph]
+    tt.save(out)
+    return out
 
 
 def subset(font: pathlib.Path, text: str, out: pathlib.Path) -> int:
@@ -85,9 +115,12 @@ def build() -> None:
     names = "".join(sorted(set(NAMES.read_text(encoding="utf-8")) - set(ui)))
 
     sizes = {}
-    for weight, name in WEIGHTS.items():
-        sizes[f"serif-ui-{weight}.woff2"] = subset(SOURCE_FONTS / name, ui, OUT / f"serif-ui-{weight}.woff2")
-    sizes["serif-names-600.woff2"] = subset(SOURCE_FONTS / WEIGHTS[600], names, OUT / "serif-names-600.woff2")
+    with tempfile.TemporaryDirectory() as temp:
+        fonts = {weight: proportional_single_quotes(SOURCE_FONTS / name, pathlib.Path(temp) / name)
+                 for weight, name in WEIGHTS.items()}
+        for weight, font in fonts.items():
+            sizes[f"serif-ui-{weight}.woff2"] = subset(font, ui, OUT / f"serif-ui-{weight}.woff2")
+        sizes["serif-names-600.woff2"] = subset(fonts[600], names, OUT / "serif-names-600.woff2")
 
     # The names face is declared first with no unicode-range; the UI faces are declared after
     # with an exact range. Characters in the UI set never touch the names file, and the

@@ -5,6 +5,7 @@ export interface MapCatalogProgress {diagnostics?:CatalogDiagnostic[];jobId:stri
 
 import type {
   SystemStatus,
+  UiLanguage,
   ResourceSnapshot,
   GoldMineData,
   SelectedUnitData,
@@ -95,7 +96,7 @@ export const api = {
   connectProcess: (pid?: number | null) => callApi<{ success: boolean; status: SystemStatus; error?: string }>('connect_process', pid),
   cancelDiscovery: () => callApi<{ success: boolean; error?: string }>('cancel_discovery'),
   setHotkeysEnabled: (enabled: boolean) => callApi<{ success: boolean; enabled: boolean; status: string }>('set_hotkeys_enabled', enabled),
-  setUiLanguage: (lang: 'zh' | 'en', remember = true) => callApi<{ success: boolean; language: string; translations: Record<string, string> }>('set_ui_language', lang, remember),
+  setUiLanguage: (lang: UiLanguage, remember = true) => callApi<{ success: boolean; language: string; translations: Record<string, string> }>('set_ui_language', lang, remember),
 
   // 2. Resources
   selectResourceGroup: (iid: string) => callApi<ResourceSnapshot>('select_resource_group', iid),

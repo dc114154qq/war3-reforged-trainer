@@ -196,8 +196,8 @@ def extract(game, destination, locales, cache):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('destination', type=Path)
-    parser.add_argument('--locale', action='append', default=None, help='zhCN, enUS, frFR… (repeatable; default zhCN enUS)')
+    parser.add_argument('--locale', action='append', default=None, help='zhCN, enUS, frFR… (repeatable; default zhCN enUS frFR)')
     parser.add_argument('--game', type=Path, default=DEFAULT_GAME)
     parser.add_argument('--cache', type=Path, default=None, help='CDN archive index cache (default <destination>/.cdn)')
     args = parser.parse_args()
-    extract(args.game, args.destination, args.locale or ['zhCN', 'enUS'], args.cache or args.destination / '.cdn')
+    extract(args.game, args.destination, args.locale or ['zhCN', 'enUS', 'frFR'], args.cache or args.destination / '.cdn')

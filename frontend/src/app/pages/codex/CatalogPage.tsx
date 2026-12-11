@@ -2,7 +2,8 @@ import { useViewState, optionalText } from '../../state/viewMemory'
 import { useState } from 'react'
 import { Button, PillGroup, TextField } from '../../../ds'
 import { api } from '../../../lib/api'
-import type { CatalogItemRow } from '../../../lib/types'
+import type { CatalogItemRow, UiLanguage } from '../../../lib/types'
+import { useSystem } from '../../state/system'
 import { useCommandCard } from '../../state/commands'
 import { fill, useT } from '../../i18n'
 import { DataTable } from '../common/DataTable'
@@ -17,9 +18,16 @@ const KINDS: { value: CatalogKind; label: string }[] = [
 
 const KIND_STORAGE = 'war3-catalog-kind'
 
+/** The entry name in the interface language, falling back to English, then Chinese. */
+function entryName(r: CatalogItemRow, language: UiLanguage): string {
+  if (language === 'zh') return r.name_zh || r.name_en
+  return (language === 'fr' && r.name_fr) || r.name_en || r.name_zh
+}
+
 /** ID lookup in the bundled catalogue, including the technology directory. */
 export function CatalogSearch({ initialKind }: { initialKind: CatalogKind }) {
   const t = useT()
+  const language = useSystem(st => st.status.language)
   const [kind, setKind] = useState<CatalogKind>(() => {
     try {
       const saved = localStorage.getItem(KIND_STORAGE)
@@ -70,7 +78,7 @@ export function CatalogSearch({ initialKind }: { initialKind: CatalogKind }) {
           empty={loading ? t('正在检索…') : t('没有匹配的条目。换个更通用的词试试，例如“骑士”“光环”“Paladin”或四字符代码。')}
           columns={[
             { key: 'rawcode', label: t('代码'), width: '72px', mono: true },
-            { key: 'name', label: t('名称'), width: 'minmax(160px, 1.1fr)', render: r => <span className={s.name}>{r.name_zh || r.name_en || '—'}<small>{r.name_en}</small></span> },
+            { key: 'name', label: t('名称'), width: 'minmax(160px, 1.1fr)', render: r => <span className={s.name}>{entryName(r, language) || '—'}{language === 'zh' && <small>{r.name_en}</small>}</span> },
             { key: 'description', label: kind === 'unit' ? t('单位介绍') : t('描述或效果'), width: 'minmax(0, 2fr)', render: r => <span className={s.desc}>{r.description}</span> },
             { key: 'category', label: t('分类'), width: '110px', render: r => r.category || t('未分类') },
           ]}
@@ -82,8 +90,8 @@ export function CatalogSearch({ initialKind }: { initialKind: CatalogKind }) {
         content: <>
           <SheetHead
             code={entry.rawcode}
-            name={entry.name_zh || entry.name_en}
-            sub={entry.name_zh ? entry.name_en : undefined}
+            name={entryName(entry, language)}
+            sub={language === 'zh' && entry.name_zh ? entry.name_en : undefined}
             facts={<>
               <Fact label={t('分类')}>{entry.category || t('未分类')}</Fact>
               {kind === 'upgrade' && entry.maxLevel ? <Fact label={t('最高等级')}>{entry.maxLevel}</Fact> : null}
@@ -99,10 +107,10 @@ export function CatalogSearch({ initialKind }: { initialKind: CatalogKind }) {
           <SheetActions>
             <Button size="sm" onClick={() => setSelected(null)}>{t('关闭')}</Button>
             <Button size="sm" icon="copy" onClick={() => void copyCode(entry.rawcode)}>{t('复制代码')}</Button>
-            {kind === 'item' && <GiveButton action="add_item" params={{ rawcode: entry.rawcode }} label={t('给选中单位')} done={fill(t('已添加物品 {name}'), { name: entry.name_zh || entry.rawcode })} />}
-            {kind === 'ability' && <GiveButton action="add_ability" params={{ rawcode: entry.rawcode, level: '1' }} label={t('给选中单位')} done={fill(t('已添加技能 {name}'), { name: entry.name_zh || entry.rawcode })} />}
-            {kind === 'unit' && <SpawnButton rawcode={entry.rawcode} name={entry.name_zh || entry.rawcode} />}
-            {kind === 'upgrade' && <TechButton key={entry.rawcode} rawcode={entry.rawcode} name={entry.name_zh || entry.rawcode} maxLevel={entry.maxLevel} />}
+            {kind === 'item' && <GiveButton action="add_item" params={{ rawcode: entry.rawcode }} label={t('给选中单位')} done={fill(t('已添加物品 {name}'), { name: entryName(entry, language) || entry.rawcode })} />}
+            {kind === 'ability' && <GiveButton action="add_ability" params={{ rawcode: entry.rawcode, level: '1' }} label={t('给选中单位')} done={fill(t('已添加技能 {name}'), { name: entryName(entry, language) || entry.rawcode })} />}
+            {kind === 'unit' && <SpawnButton rawcode={entry.rawcode} name={entryName(entry, language) || entry.rawcode} />}
+            {kind === 'upgrade' && <TechButton key={entry.rawcode} rawcode={entry.rawcode} name={entryName(entry, language) || entry.rawcode} maxLevel={entry.maxLevel} />}
           </SheetActions>
         </>,
       }}

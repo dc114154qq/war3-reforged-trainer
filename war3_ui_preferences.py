@@ -27,7 +27,7 @@ def _preferences(data):
     for key in ('hotkeys_enabled', 'dark_mode'):
         if type(data.get(key)) is bool:
             result[key] = data[key]
-    if data.get('language') in ('zh', 'en'):
+    if data.get('language') in ('zh', 'en', 'fr'):
         result['language'] = data['language']
     checks = data.get('hotkey_checks')
     if isinstance(checks, dict):

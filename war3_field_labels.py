@@ -817,14 +817,14 @@ _ABILITY_SEARCH_ALIASES = {
 def ability_field_name(spec: AbilityFieldSpec, language: str = 'zh') -> str:
     names = ABILITY_FIELD_NAMES.get(spec.rawcode)
     if names:
-        return names[1 if language == 'en' else 0]
+        return names[0 if language == 'zh' else 1]
     # Keep future, uncatalogued fields identifiable rather than guessing a meaning.
     return spec.field_name or spec.constant_name or spec.rawcode
 
 
 def item_field_name(spec: ItemFieldSpec, language: str = 'zh') -> str:
     names = ITEM_FIELD_NAMES.get(spec.rawcode)
-    return names[1 if language == 'en' else 0] if names else spec.name or spec.rawcode
+    return names[0 if language == 'zh' else 1] if names else spec.name or spec.rawcode
 
 
 def ability_field_search_text(spec: AbilityFieldSpec) -> str:

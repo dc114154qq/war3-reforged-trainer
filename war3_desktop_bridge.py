@@ -1347,15 +1347,15 @@ class DesktopBridgeApi:
         if kind not in ("item", "ability", "unit", "upgrade"):
             raise ValueError('此资料分类不可用，请从单位、物品、技能或科技中重新选择。')
         matches = search_id_entries(kind, query)
-        # Limit matches to 200 for fast serialization
+        english = self.port.value("ui_language")["code"] == "en"
         rows = [
             {"rawcode": row.rawcode, "name_zh": row.name_zh, "name_en": row.name_en,
-             "category": row.category_en if self.port.value('ui_language')['code']=='en' else row.category_zh,
-             "description": (row.description_en or row.description_zh) if self.port.value('ui_language')['code']=='en' else (row.description_zh or row.description_en),
-             "descriptionSource": 'Warcraft III 3.0.1.24371 base game data' if self.port.value('ui_language')['code']=='en' else row.description_source,
+             "category": row.category_en if english else row.category_zh,
+             "description": (row.description_en or row.description_zh) if english else (row.description_zh or row.description_en),
+             "descriptionSource": 'Warcraft III 3.0.1.24371 base game data' if english else row.description_source,
              "descriptionPartial": row.description_partial,
              **({"maxLevel": upgrade_max_level(row)} if kind == "upgrade" else {})}
-            for row in matches[:200]
+            for row in matches
         ]
         return {
             "kind": kind,
@@ -1369,7 +1369,7 @@ class DesktopBridgeApi:
         matches = search_equipment(query)
         rows = [
             {"name": row["name"], "code": row["code"], "description": row["description"]}
-            for row in matches[:200]
+            for row in matches
         ]
         return {
             "totalCount": len(EQUIPMENT),
@@ -1381,7 +1381,7 @@ class DesktopBridgeApi:
         matches = search_skills(query, hero)
         rows = [
             {"hero": row["hero"], "name": row["name"], "code": row["code"], "levels": row["levels"], "description": row["description"]}
-            for row in matches[:200]
+            for row in matches
         ]
         hero_names = ["全部角色"] + [name for _, name in HEROES]
         return {

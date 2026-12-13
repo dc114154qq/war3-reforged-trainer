@@ -1773,50 +1773,48 @@ class FieldsFacade:
                    for slot in range(self.HERO_SKILL_SLOT_COUNT)]
         if new_rawcode in configs[:index] + configs[index + 1:]:
             raise RuntimeError(f"{format_rawcode(new_rawcode)} 已存在于当前英雄的其它技能槽")
-        old_result = self.ability_batch_24268(old_rawcode, 0)
-        old_rows = [row for row in old_result.get("rows", ())
-                    if row.get("handle") == candidate.handle]
-        if len(old_rows) != 1:
+        # Selection uses registry handles. Ability operations use native handles.
+        _, target = self._stat_target_24268(candidate)
+        if not target:
             raise RuntimeError("当前英雄技能实例已变化，请重新读取")
-        old_level = int(old_rows[0].get("after", 0))
-        new_result = self.ability_batch_24268(new_rawcode, 0)
-        new_rows = [row for row in new_result.get("rows", ())
-                    if row.get("handle") == candidate.handle]
-        if len(new_rows) != 1:
-            raise RuntimeError("当前英雄目标技能实例读取不完整")
-        if int(new_rows[0].get("after", 0)) > 0:
+
+        def ability_level(code: int, action: int = 0, level: int = 0) -> int:
+            result = self.ability_batch_24268(code, action, level, target_unit=target)
+            rows = [row for row in result["rows"] if row["handle"] == target]
+            if len(rows) != 1 or rows[0]["rawcode"] != candidate.unit_type_id:
+                raise RuntimeError("当前英雄技能实例已变化，请重新读取")
+            return int(rows[0]["after"])
+
+        old_level = ability_level(old_rawcode)
+        if ability_level(new_rawcode) > 0:
             raise RuntimeError(f"{format_rawcode(new_rawcode)} 已经存在于当前英雄，拒绝生成重复技能")
 
-        changed_runtime = False
+        removal_attempted = False
+        addition_attempted = False
         try:
             if old_level > 0:
-                removed = self.ability_batch_24268(old_rawcode, 2)
-                removed_rows = [row for row in removed.get("rows", ())
-                                if row.get("handle") == candidate.handle]
-                if len(removed_rows) != 1 or int(removed_rows[0].get("after", -1)) != 0:
+                removal_attempted = True
+                if ability_level(old_rawcode, 2) != 0:
                     raise RuntimeError("旧技能移除后读回不一致")
-                added = self.ability_batch_24268(new_rawcode, 1, old_level)
-                added_rows = [row for row in added.get("rows", ())
-                              if row.get("handle") == candidate.handle]
-                if len(added_rows) != 1 or int(added_rows[0].get("after", 0)) <= 0:
+                addition_attempted = True
+                if ability_level(new_rawcode, 1, old_level) != old_level:
                     raise RuntimeError("新技能创建后读回不一致")
-                changed_runtime = True
             pm.write_u32(name_address, new_rawcode)
             pm.write_u32(cache_address, new_rawcode)
             if pm.read_u32(name_address) != new_rawcode or pm.read_u32(cache_address) != new_rawcode:
                 raise RuntimeError("英雄技能配置写入后读回不一致")
         except Exception as exc:
             rollback_errors: list[str] = []
-            if changed_runtime:
+            if addition_attempted:
                 try:
-                    self.ability_batch_24268(new_rawcode, 2)
+                    if ability_level(new_rawcode) and ability_level(new_rawcode, 2):
+                        rollback_errors.append("新技能移除后读回不一致")
                 except Exception as rollback_error:
                     rollback_errors.append(f"移除新技能：{rollback_error}")
+            if removal_attempted:
                 try:
-                    restored = self.ability_batch_24268(old_rawcode, 1, old_level)
-                    rows = [row for row in restored.get("rows", ())
-                            if row.get("handle") == candidate.handle]
-                    if len(rows) != 1 or int(rows[0].get("after", 0)) <= 0:
+                    if (ability_level(old_rawcode) != old_level
+                            and ability_level(old_rawcode, 1, old_level) != old_level):
                         rollback_errors.append("旧技能读回失败")
                 except Exception as rollback_error:
                     rollback_errors.append(f"恢复旧技能：{rollback_error}")

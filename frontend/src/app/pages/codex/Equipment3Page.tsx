@@ -42,7 +42,7 @@ export default function Equipment3Page() {
           value={query}
           onChange={e => setQuery(e.target.value)}
         />
-        <Count match={data?.matchCount ?? 0} total={data?.totalCount ?? 0} shown={rows.length} loading={loading} />
+        <Count match={data?.matchCount ?? 0} total={data?.totalCount ?? 0} loading={loading} />
       </>}
       list={
         <DataTable<Equipment3Row>

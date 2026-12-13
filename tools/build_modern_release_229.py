@@ -15,10 +15,10 @@ from PyInstaller.archive.readers import CArchiveReader
 import pefile
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / 'dist-2.2.8-modern-verified'
-CASE = ROOT / 'build/release-2.2.8-20261128/exe-build'
-SPEC = 'War3ReforgedTrainer-Web-2.2.8.spec'
-EXE = 'War3ReforgedTrainer-v2.2.8-Web.exe'
+OUT = ROOT / 'dist-2.2.9-modern-verified'
+CASE = ROOT / 'build/release-2.2.9-20261213/exe-build'
+SPEC = 'War3ReforgedTrainer-Web-2.2.9.spec'
+EXE = 'War3ReforgedTrainer-v2.2.9-Web.exe'
 BRIDGE_IMAGE = None
 
 
@@ -27,7 +27,7 @@ def digest(raw):
 
 
 def inputs():
-    loader = importlib.util.spec_from_file_location('modern_legacy_inputs', ROOT / 'tools/build_release_228.py')
+    loader = importlib.util.spec_from_file_location('modern_legacy_inputs', ROOT / 'tools/build_release_229.py')
     module = importlib.util.module_from_spec(loader)
     loader.loader.exec_module(module)
     paths = set(module.source_paths())
@@ -49,7 +49,7 @@ def inputs():
 def inspect(exe, source_root, source_hashes, baseline):
     pe = pefile.PE(str(exe), fast_load=False)
     fixed = pe.VS_FIXEDFILEINFO[0]
-    assert (fixed.FileVersionMS, fixed.FileVersionLS) == ((2 << 16) | 2, 8 << 16)
+    assert (fixed.FileVersionMS, fixed.FileVersionLS) == ((2 << 16) | 2, 9 << 16)
     archive = CArchiveReader(str(exe))
     pyz = archive.open_embedded_archive('PYZ-00.pyz')
     modules = {}
@@ -156,7 +156,7 @@ def build():
             assert digest(destination.read_bytes()) == sha
         else:
             shutil.copy2(exe, destination)
-        manifest = dict(ok=True, version='2.2.8', kind='reviewed_modern_frontend',
+        manifest = dict(ok=True, version='2.2.9', kind='reviewed_modern_frontend',
             status='built_not_published', artifact=artifact.as_posix(), exe_sha256=sha,
             exe_bytes=exe.stat().st_size, source_sha256=source_hashes,
             head=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),

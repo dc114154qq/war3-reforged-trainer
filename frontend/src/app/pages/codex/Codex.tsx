@@ -188,13 +188,11 @@ export function TechButton({ rawcode, name, maxLevel }: { rawcode: string; name:
   )
 }
 
-/** Match and catalogue counts; the backend sends at most 200 rows, so say when the list is cut. */
-export function Count({ match, total, shown, loading }: { match: number; total: number; shown: number; loading?: boolean }) {
+export function Count({ match, total, loading }: { match: number; total: number; loading?: boolean }) {
   const t = useT()
   return (
     <span className={s.count} data-loading={loading || undefined}>
       {fill(t('匹配 {match} / 收录 {total}'), { match, total })}
-      {shown < match && `　${fill(t('只列出前 {n} 条，请缩小搜索范围'), { n: shown })}`}
     </span>
   )
 }

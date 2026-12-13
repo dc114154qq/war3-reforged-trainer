@@ -1,6 +1,6 @@
 {
-  "version": "2.2.8",
-  "exe_sha256": "697cb3df070597db3ce6ce6d515a7676412ab0a345ffcfe6ea5e717fe8f596b3",
+  "version": "2.2.9",
+  "exe_sha256": "c6f4e421f4829f1e8430e289d9e973722ce69722985d3fb84d81837c757d2304",
   "production_inputs": 522,
   "packaged_modules": 202,
   "native_dlls_sha256": {
@@ -9,20 +9,45 @@
     "tools\\war3_speed_clock.dll": "91FB4F87344EBA12EB21759EF426437601EFB93C256F6F82ADB22B92BCC2685E",
     "tools\\war3_talent_icon_display.dll": "54C0EDD2D639EB4AFD203D5A4222F13814A3ABD27BD694AACBA52545586DE386"
   },
-  "filtering": {
-    "samples": 97,
-    "passed": 96,
-    "chapters": 1734,
-    "held_for_script_review": 10
+  "regression_tests": 1157,
+  "catalog_ui": {
+    "item": [
+      {
+        "position": 201,
+        "code": "shhn"
+      },
+      {
+        "position": 283,
+        "code": "wtlg"
+      }
+    ],
+    "ability": [
+      {
+        "position": 201,
+        "code": "AIds"
+      },
+      {
+        "position": 833,
+        "code": "Suhf"
+      }
+    ],
+    "unit": [
+      {
+        "position": 201,
+        "code": "uban"
+      },
+      {
+        "position": 834,
+        "code": "nbsp"
+      }
+    ],
+    "upgrade": [
+      {
+        "position": 90,
+        "code": "Rwdm"
+      }
+    ]
   },
-  "archives": {
-    "samples": 25,
-    "passed": 25,
-    "chapters": 304,
-    "scripts": 1067,
-    "assigned": 592
-  },
-  "regression_tests": 1151,
   "normal_safe_and_restricted_file_ui_verified": true,
   "offline_definition_job_verified": true,
   "selected_unit_hotkey_default_off_verified": true,

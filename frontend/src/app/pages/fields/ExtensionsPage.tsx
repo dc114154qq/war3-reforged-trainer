@@ -190,7 +190,7 @@ export default function ExtensionsPage() {
               disabled={!snap.officialBackpacks.length}
             />
             <Button disabled={!connected || !backpack} onClick={() => void bag('add_official_backpack', { choice: backpack })}>{t('添加官方背包装备')}</Button>
-            <Button disabled={!connected || !bagId} onClick={() => void bag('repair_item')}>{t('修复状态')}</Button>
+            <Button disabled={!connected || !bagId} onClick={() => void bag('repair_item')}>{t('修复所选背包物品')}</Button>
           </Row>
         </Section>
 
@@ -202,6 +202,10 @@ export default function ExtensionsPage() {
           )}
           {snap.equipment.length > 0 && <p className={s.picked}>{equipRow ? describe(t, t(equipRow.slot), equipRow, names[equipRow.rawcode]) : t('点一个部位选中装备槽。')}</p>}
           <fieldset className={s.fieldset} disabled={equipBusy}>
+            <Row className={s.controls}>
+              <Button icon="refresh" disabled={!connected} onClick={() => void equip('repair_state')}>{t('一键修复全部装备槽')}</Button>
+            </Row>
+            <Hint>{t('用“任意槽”强行穿戴的装备，跨关后直接卸下可能闪退。进入新关卡后，先选中英雄并修复全部 9 个装备槽，完成后再卸下。')}</Hint>
             <Row className={s.controls}>
               <Button disabled={!connected} onClick={() => void equip('equip_bag_to_slot')}>{t('放入所选装备槽')}</Button>
               <Button disabled={!connected} onClick={() => void equip('unequip')}>{t('卸下所选')}</Button>
@@ -284,10 +288,10 @@ export default function ExtensionsPage() {
 }
 
 const BAG_ACTIONS: Record<string, string> = {
-  add_item: '添加物品', set_charges: '改数量', duplicate: '复制', destroy: '销毁', repair_item: '修复状态', add_official_backpack: '添加官方背包装备',
+  add_item: '添加物品', set_charges: '改数量', duplicate: '复制', destroy: '销毁', repair_item: '修复所选背包物品', add_official_backpack: '添加官方背包装备',
 }
 const EQUIP_ACTIONS: Record<string, string> = {
-  equip_bag_to_slot: '放入所选装备槽', unequip: '卸下所选', audit: '审计装备', repair_misplaced: '修复错槽', enable_any_slot: '开启任意槽', destroy: '销毁',
+  equip_bag_to_slot: '放入所选装备槽', unequip: '卸下所选', audit: '审计装备', repair_state: '一键修复全部装备槽', repair_misplaced: '修复错槽', enable_any_slot: '开启任意槽', destroy: '销毁',
   save_loadout: '保存套装', restore_loadout: '恢复套装', save_all_loadouts: '一键保存全英雄', restore_all_loadouts: '一键恢复全英雄',
   save_loadout_with_backpack: '保存套装和背包', restore_loadout_with_backpack: '恢复套装和背包',
   save_all_loadouts_with_backpack: '一键保存全英雄（含背包）', restore_all_loadouts_with_backpack: '一键恢复全英雄（含背包）',

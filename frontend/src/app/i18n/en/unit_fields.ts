@@ -7,7 +7,7 @@ const en: Record<string, string> = {
   '搜索单位字段': 'Search unit fields',
   '搜索名称、字段代码或说明': 'Search names, field codes or notes',
   '全部分类': 'All categories',
-  '选中单位后读取，点数值修改并回车写入。游戏拒绝的字段会提示具体原因；文本及攻击 2 射程暂为只读。': 'Select a unit, read, then click a value and press Enter to write. Rejected writes show the reason. Text and weapon 2 range are currently read-only.',
+  '选中单位后读取，修改数值后移出鼠标或按回车写入。游戏拒绝的字段会提示具体原因；文本及攻击 2 射程暂为只读。': 'Read the selected unit, edit a number, then move the pointer out or press Enter to apply. Rejected writes show the reason. Text and weapon 2 range are currently read-only.',
   '正在读取单位字段…': 'Reading unit fields…',
   '在游戏里选中一个单位，再点“读取单位字段”。': 'Select a unit in the game, then click Read unit fields.',
   '可修改': 'Writable',

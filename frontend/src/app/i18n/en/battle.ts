@@ -16,7 +16,7 @@ const en: Record<string, string> = {
   '按分类筛选': 'Filter by category',
   '搜索字段': 'Search fields',
   '没有匹配的字段。': 'No matching fields.',
-  '点一行看说明，点数值直接修改，回车写入。': 'Select a row for its description. Click a value to edit it; Enter writes it.',
+  '点数值修改，鼠标移出或按回车写入，Esc 取消。': 'Edit a number, then move the pointer out or press Enter to apply. Esc cancels.',
 
   // Resources
   '资源组': 'Resource groups',
@@ -57,7 +57,7 @@ const en: Record<string, string> = {
   '组件': 'Components',
   '物品槽': 'Item slots',
   '搜字段名、数值、地址或说明': 'Search name, value, address or note',
-  '编辑字段表里选中的那一行，回车写入游戏。': 'Edit the selected row; Enter writes it to the game.',
+  '编辑选中字段。修改数值后移出鼠标或按回车写入，Esc 取消。': 'Edit the selected field. Move the pointer out or press Enter to apply a number. Esc cancels.',
   '重新读取当前单位的全部字段，不切换单位。': 'Read every field of the current unit again without switching units.',
   '把选中字段冻在当前数值，游戏改动后会被改回来。再按一次解锁。': 'Freeze the selected field at its current value; game changes are reverted. Press again to unlock.',
   '检索游戏内存里可能是当前选中单位的候选，放进左侧列表。': 'Search game memory for candidates of the selected unit and list them on the left.',

@@ -72,7 +72,7 @@ export default function UnitFieldsPage() {
 
   useCommandCard([
     { key: 'Q', icon: 'read', title: t('读取单位字段'), description: t('读取当前选中单位的编辑器字段，包括状态、外观和两组攻击。'), pending: pending.read, estimateMs: 1500, disabled: !connected || busy, onPress: () => void read() },
-    { key: 'W', icon: 'write', title: t('修改字段'), description: t('编辑字段表里选中的那一行，回车写入游戏。'), pending: pending.write, estimateMs: 500, disabled: !connected || busy || !selected?.writable || selected.value === null,
+    { key: 'W', icon: 'write', title: t('修改字段'), description: t('编辑选中字段。修改数值后移出鼠标或按回车写入，Esc 取消。'), pending: pending.write, estimateMs: 500, disabled: !connected || busy || !selected?.writable || selected.value === null,
       onPress: () => selectedId ? setEditingId(selectedId) : publishError(t('先在字段表里选一行。')) },
     { key: 'A', icon: 'catalog', title: t('只看可修改字段'), description: t('隐藏当前没有写入接口的字段。'), active: writableOnly, onPress: () => setWritableOnly(v => !v) },
   ])
@@ -96,7 +96,7 @@ export default function UnitFieldsPage() {
         <Checkbox label={t('只看可修改字段')} checked={writableOnly} onChange={e => setWritableOnly(e.target.checked)} />
         <span className={s.summary}>{visible.length} / {all.length}</span>
       </div>
-      <p className={s.detail}>{t('选中单位后读取，点数值修改并回车写入。游戏拒绝的字段会提示具体原因；文本及攻击 2 射程暂为只读。')}</p>
+      <p className={s.detail}>{t('选中单位后读取，修改数值后移出鼠标或按回车写入。游戏拒绝的字段会提示具体原因；文本及攻击 2 射程暂为只读。')}</p>
       {feedback && <div className={s.feedback}><Status tone={feedback.error ? 'error' : 'info'}>{feedback.text}</Status></div>}
       <FieldTable label={t('单位字段')} rows={rows} grouped={!category && !q}
         selectedId={selectedId} onSelect={setSelectedId} editingId={editingId} onEditingChange={setEditingId}

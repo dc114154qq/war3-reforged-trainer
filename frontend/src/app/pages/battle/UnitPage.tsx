@@ -101,7 +101,7 @@ export default function UnitPage() {
   }
 
   useCommandCard([
-    { key: 'W', icon: 'write', title: t('修改字段'), description: t('编辑字段表里选中的那一行，回车写入游戏。'), pending: selectedId ? pending[`field-${selectedId}`] : false, estimateMs: 500, disabled: !connected,
+    { key: 'W', icon: 'write', title: t('修改字段'), description: t('编辑选中字段。修改数值后移出鼠标或按回车写入，Esc 取消。'), pending: selectedId ? pending[`field-${selectedId}`] : false, estimateMs: 500, disabled: !connected,
       onPress: () => selectedId ? setEditingId(selectedId) : publishError(t('请先选择需要操作的单位字段。')) },
     { key: 'E', icon: 'refresh', title: t('刷新字段表'), description: t('重新读取当前单位的全部字段，不切换单位。'), pending: pending.refresh, estimateMs: 800, disabled: !connected, onPress: () => void refreshFields() },
     { key: 'R', icon: 'lock', title: t('锁定字段'), description: t('把选中字段冻在当前数值，游戏改动后会被改回来。再按一次解锁。'), pending: pending.lock, disabled: !connected, onPress: () => void toggleLock(selected),

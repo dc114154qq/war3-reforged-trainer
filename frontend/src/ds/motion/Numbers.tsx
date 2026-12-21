@@ -39,7 +39,9 @@ function Digit({ digit, order }: { digit: number; order: number }) {
 }
 
 const defaultParse = (text: string) => {
-  const n = Number(text.trim().replace(/[−–]/g, '-').replace(/,/g, ''))
+  const normalized = text.trim().replace(/[−–]/g, '-')
+  if (!/^[+-]?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(normalized)) return null
+  const n = Number(normalized.replace(/,/g, ''))
   return Number.isFinite(n) ? n : null
 }
 
@@ -61,7 +63,7 @@ export interface EditableNumberProps {
   className?: string
 }
 
-/** A number that becomes an input on click. Enter writes, Esc or blur cancels. */
+/** A number that becomes an input on click. Move out or press Enter to apply. Esc cancels. */
 export function EditableNumber({
   text, label, onCommit, onInvalid, parse = defaultParse, editing: controlled, onEditingChange, children, className,
 }: EditableNumberProps) {
@@ -75,12 +77,14 @@ export function EditableNumber({
       {editing ? (
         <EditInput
           initial={text}
+          autoCommit
           label={label}
           onCancel={() => setEditing(false)}
           onSubmit={draft => {
             const value = parse(draft)
             if (value === null) {
               onInvalid?.(draft)
+              setEditing(false)
               return
             }
             onCommit(value, ref.current?.getBoundingClientRect() ?? null)
@@ -107,6 +111,7 @@ export interface EditableTextProps {
   onCommit(value: string, rect: DOMRect | null): void
   editing?: boolean
   onEditingChange?(editing: boolean): void
+  numeric?: boolean
   /** Disallow editing, e.g. read-only fields. */
   readOnly?: boolean
   children?: ReactNode
@@ -117,7 +122,7 @@ export interface EditableTextProps {
  * Like EditableNumber, but commits text as typed: for field tables whose values can be
  * numbers, four-character ids or strings. Numeric values still roll when they change.
  */
-export function EditableText({ value, label, onCommit, editing: controlled, onEditingChange, readOnly, children, className }: EditableTextProps) {
+export function EditableText({ value, numeric = defaultParse(value) !== null, label, onCommit, editing: controlled, onEditingChange, readOnly, children, className }: EditableTextProps) {
   const [local, setLocal] = useState(false)
   const editing = !readOnly && (controlled ?? local)
   const setEditing = (v: boolean) => { setLocal(v); onEditingChange?.(v) }
@@ -129,6 +134,7 @@ export function EditableText({ value, label, onCommit, editing: controlled, onEd
       {editing ? (
         <EditInput
           initial={value}
+          autoCommit={numeric}
           label={label}
           onCancel={() => setEditing(false)}
           onSubmit={draft => {
@@ -148,13 +154,31 @@ export function EditableText({ value, label, onCommit, editing: controlled, onEd
   )
 }
 
-function EditInput({ initial, label, onSubmit, onCancel }: {
+function EditInput({ initial, label, autoCommit, onSubmit, onCancel }: {
+  autoCommit: boolean
   initial: string
   label: string
   onSubmit(draft: string): void
   onCancel(): void
 }) {
   const [draft, setDraft] = useState(initial)
+  const original = useRef(initial)
+  const composing = useRef(false)
+  const finished = useRef(false)
+
+  function finish(mode: 'leave' | 'blur' | 'enter' | 'cancel') {
+    if (finished.current) return
+    const changed = draft.trim() !== original.current.trim()
+    const automatic = autoCommit && changed && !composing.current && defaultParse(draft) !== null
+    if (mode === 'leave' && !automatic) return
+    finished.current = true
+    if (mode === 'cancel' || (mode === 'blur' && !automatic)) {
+      onCancel()
+    } else {
+      onSubmit(draft)
+    }
+  }
+
   return (
     <input
       className={s.input}
@@ -164,10 +188,14 @@ function EditInput({ initial, label, onSubmit, onCancel }: {
       inputMode="decimal"
       onChange={e => setDraft(e.target.value)}
       onFocus={e => e.target.select()}
-      onBlur={onCancel}
+      onCompositionStart={() => { composing.current = true }}
+      onCompositionEnd={() => { composing.current = false }}
+      onMouseLeave={e => { if (!e.buttons) finish('leave') }}
+      onBlur={() => finish('blur')}
       onKeyDown={e => {
-        if (e.key === 'Enter') { e.preventDefault(); onSubmit(draft) }
-        else if (e.key === 'Escape') { e.preventDefault(); onCancel() }
+        if (e.nativeEvent.isComposing || composing.current) return
+        if (e.key === 'Enter') { e.preventDefault(); finish('enter') }
+        else if (e.key === 'Escape') { e.preventDefault(); finish('cancel') }
       }}
     />
   )

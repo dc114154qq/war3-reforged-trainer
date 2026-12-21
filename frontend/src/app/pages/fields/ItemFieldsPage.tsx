@@ -87,7 +87,7 @@ export default function ItemFieldsPage() {
 
   useCommandCard([
     { key: 'Q', icon: 'read', title: t('读取选定槽位'), description: t('读取选中单位这个槽位上物品的字段。'), pending: pending.read, estimateMs: 900, disabled: !connected, onPress: () => void read() },
-    { key: 'W', icon: 'write', title: t('修改字段'), description: t('编辑字段表里选中的那一行，回车写入游戏。'), pending: selectedId ? pending[`write-${selectedId}`] : false, estimateMs: 500, disabled: !connected,
+    { key: 'W', icon: 'write', title: t('修改字段'), description: t('编辑选中字段。修改数值后移出鼠标或按回车写入，Esc 取消。'), pending: selectedId ? pending[`write-${selectedId}`] : false, estimateMs: 500, disabled: !connected,
       onPress: () => selectedId ? setEditingId(selectedId) : publishError(t('先在字段表里选一行。')) },
     { key: 'E', icon: 'add-item', title: t('物品基础字段'), description: t('查看和修改物品自身的字段。'), active: mode === 'basic', disabled: busy, onPress: () => switchMode('basic') },
     { key: 'R', icon: 'add-ability', title: t('装备加成 / 附带技能'), description: t('查看和修改物品附带技能提供的加成。'), active: mode === 'effects', disabled: busy, onPress: () => switchMode('effects') },

@@ -130,6 +130,7 @@ export function FieldTable({
                   <EditableText
                     className={s.valueBox}
                     value={row.value}
+                    numeric={/^(rawcode|string|text)$/i.test(row.type ?? '') ? false : undefined}
                     label={row.name}
                     readOnly={row.readOnly}
                     editing={editingId === row.id}
@@ -178,7 +179,7 @@ export function FieldTable({
             )}
           </>
         ) : (
-          <span className={s.hint}>{t('点一行看说明，点数值直接修改，回车写入。')}</span>
+          <span className={s.hint}>{t('点数值修改，鼠标移出或按回车写入，Esc 取消。')}</span>
         )}
       </footer>
     </section>

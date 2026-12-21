@@ -1,6 +1,6 @@
 {
-  "version": "2.2.9",
-  "exe_sha256": "c6f4e421f4829f1e8430e289d9e973722ce69722985d3fb84d81837c757d2304",
+  "version": "2.2.10",
+  "exe_sha256": "85181d3628634d54b598753f5aab4fef8eb3137ba6b1283c4f83a51a7ca2ac8c",
   "production_inputs": 522,
   "packaged_modules": 202,
   "native_dlls_sha256": {
@@ -9,7 +9,42 @@
     "tools\\war3_speed_clock.dll": "91FB4F87344EBA12EB21759EF426437601EFB93C256F6F82ADB22B92BCC2685E",
     "tools\\war3_talent_icon_display.dll": "54C0EDD2D639EB4AFD203D5A4222F13814A3ABD27BD694AACBA52545586DE386"
   },
-  "regression_tests": 1157,
+  "regression_tests": 1161,
+  "simulated_ui_calls": [
+    [
+      "set_resource",
+      "gold",
+      "88888"
+    ],
+    [
+      "set_resource",
+      "gold",
+      "34567"
+    ],
+    [
+      "set_resource",
+      "gold",
+      "45678"
+    ],
+    [
+      "write_unit_field",
+      "armor",
+      "-3.25"
+    ],
+    [
+      "write_unit_field",
+      "armor",
+      "11"
+    ],
+    [
+      "extension_equipment_action",
+      "repair_state",
+      {
+        "row_iid": "",
+        "bag_row_iid": ""
+      }
+    ]
+  ],
   "catalog_ui": {
     "item": [
       {

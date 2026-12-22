@@ -2,7 +2,7 @@
 from __future__ import annotations
 from typing import Callable,Iterable
 from pathlib import Path
-from dataclasses import replace
+from dataclasses import asdict, replace
 import sys,threading,time
 from war3_view_contract import ViewPort,ViewControl
 from war3_backend import (War3Trainer,Win10ReadLogger,ResourceCache,UnitMemoryField,
@@ -1066,28 +1066,39 @@ class TrainerApplication:
             return ''
         details = []
         seen = set()
-        english = self.view.value('ui_language')['code'] == 'en'
+        language = self.view.value('ui_language')['code']
+        french = language == 'fr'
+        english = language == 'en'
         for issue in issues:
             code = issue['code']
             key = (code, issue['requested_level'], issue['actual_level'], issue['reason'])
             if key in seen:
                 continue
             seen.add(key)
-            reason = (('Game rejected the addition' if issue['reason'] == 66 else
+            requested, actual = issue['requested_level'], issue['actual_level']
+            reason = (('Le jeu a refusé l’ajout' if issue['reason'] == 66 else
+                       'L’état temporaire n’a pas de niveau de compétence copiable' if issue['reason'] == 65 else
+                       f'Niveau d’origine {requested}, niveau relu sur la copie {actual}') if french else
+                      ('Game rejected the addition' if issue['reason'] == 66 else
                        'Temporary state has no copyable ability level' if issue['reason'] == 65 else
-                       f'Source level {issue["requested_level"]}, clone level {issue["actual_level"]}') if english else
+                       f'Source level {requested}, clone level {actual}') if english else
                       '游戏未接受添加' if issue['reason'] == 66 else
                       '临时状态没有可复制的技能等级' if issue['reason'] == 65 else
-                      f'原等级 {issue["requested_level"]}，副本读回 {issue["actual_level"]}')
-            details.append(f'{code}：{reason}')
+                      f'原等级 {requested}，副本读回 {actual}')
+            details.append(f'{code}\u00a0: {reason}' if french else f'{code}: {reason}' if english else f'{code}：{reason}')
         paths = result.get('log_paths') or [result.get('operation_trace', {}).get('log_path')]
-        text = (f'Units created; {len(issues)} ability states were not fully copied. Other contents continued.\n\n' if english else
+        text = (f'Unités créées\u00a0; {len(issues)} états de compétence n’ont pas été entièrement copiés. '
+                'Le reste a continué.\n\n' if french else
+                f'Units created; {len(issues)} ability states were not fully copied. Other contents continued.\n\n' if english else
                 f'单位已复制，{len(issues)} 项技能状态未完整复制，其余内容继续处理。\n\n') + '\n'.join(details)
         if paths and paths[0]:
-            text += ('\n\nDetailed log: ' if english else '\n\n详细日志：') + str(paths[0])
+            text += ('\n\nJournal détaillé\u00a0: ' if french else '\n\nDetailed log: ' if english else
+                     '\n\n详细日志：') + str(paths[0])
         self.view.value('root').after(0, self.view.value('messagebox').showwarning,
+            'Unités créées avec des différences de compétences' if french else
             'Units created with ability differences' if english else '复制完成，部分技能需注意', text)
-        return (f'; {len(issues)} ability states differ; see the notice and log' if english else
+        return (f'\u00a0; {len(issues)} états de compétence diffèrent\u00a0; voir l’avertissement et le journal' if french else
+                f'; {len(issues)} ability states differ; see the notice and log' if english else
                 f'；{len(issues)} 项技能状态未完整复制，详见提示与日志')
 
     def elephant_add_item(self) -> str:
@@ -1500,9 +1511,11 @@ class TrainerApplication:
         language = self.view.value('ui_language')['code']
         summary = format_bundle_outcome(label,results,language)
         failure = RuntimeError(summary)
+        from war3_error_messages import localized_reason
+        scope = {'en': 'Target {}', 'fr': 'Cible {}'}.get(language, '目标 {}')
         failure.user_details = [
-            dict(scope=f'目标 {index}', file=format_rawcode(row.rawcode),
-                 message=row.reason_en if language=='en' else row.reason)
+            dict(scope=scope.format(index), file=format_rawcode(row.rawcode),
+                 message=localized_reason(asdict(row), language))
             for index,result in enumerate(results,1) for row in getattr(result,'failures',())
         ]
         failure.diagnostic_log_path=next((result.log_path for result in results if getattr(result,'log_path','')),'')
@@ -1732,11 +1745,13 @@ class TrainerApplication:
         except NameError:
             pass
         if talent_warning:
-            english=self.view.value('ui_language')['code']=='en'
+            from war3_ui_i18n import ui_text_choice
+            language=self.view.value('ui_language')['code']
+            lead={'en':'The inventory lists are displayed. Completed equipment operations are retained.\n\n',
+                  'fr':'Les listes d’inventaire sont affichées. Les opérations d’équipement terminées sont conservées.\n\n'}
             self.view.value('root').after(0,self.view.value('messagebox').showwarning,
-                'Talent state could not be refreshed' if english else '天赋状态未能刷新',
-                ('The inventory lists are displayed. Completed equipment operations are retained.\n\n' if english else
-                 '背包和装备列表已显示；已经完成的装备操作仍然保留。\n\n')+talent_warning)
+                ui_text_choice(language,'天赋状态未能刷新','Talent state could not be refreshed'),
+                lead.get(language,'背包和装备列表已显示；已经完成的装备操作仍然保留。\n\n')+talent_warning)
 
     def refresh_extension_snapshot(self) -> str:
         snapshot = self.trainer().extension_snapshot_24268()
@@ -1874,9 +1889,10 @@ class TrainerApplication:
         self.view.value('root').after(0, self.populate_extension_snapshot, snapshot)
         if with_backpack:
             count = snapshot['loadout_saved_backpack_count']
-            message = (f'Saved equipment and {count} backpack items in “{name or names[-1]}”'
-                       if self.view.value('ui_language')['code'] == 'en' else
-                       f'已保存“{name or names[-1]}”的套装及背包物品 {count} 件')
+            plan = name or names[-1]
+            message = {'en': f'Saved equipment and {count} backpack items in “{plan}”',
+                       'fr': f'Équipement et {count} objets du sac à dos enregistrés dans «\u00a0{plan}\u00a0»'}.get(
+                           self.view.value('ui_language')['code'], f'已保存“{plan}”的套装及背包物品 {count} 件')
             return message + talent_suffix
         return f'已保存套装“{name or (names[-1] if names else '')}”，共 {len(names)} 套'+talent_suffix
 
@@ -1887,8 +1903,8 @@ class TrainerApplication:
         if summary:snapshot['loadout_talent_summary']=summary
         if notice:
             self.view.value('root').after(0,self.view.value('messagebox').showwarning,
-                'Loadout completed with skipped talents' if language=='en' else '套装处理完成，部分天赋已跳过',notice)
-        return ('; ' if language=='en' else '；')+summary if summary else ''
+                'Loadout completed with skipped talents' if language!='zh' else '套装处理完成，部分天赋已跳过',notice)
+        return ('; ' if language!='zh' else '；')+summary if summary else ''
 
     def extension_restore_loadout(self, *, with_backpack: bool = False) -> str:
         name = self.view.value('extension_loadout_choice').get().strip()
@@ -1927,23 +1943,29 @@ class TrainerApplication:
         batch = snapshot.get('loadout_batch')
         reports = (batch.get('backpacks', ()) if batch is not None else
                    ((snapshot['target_unit'], snapshot['loadout_backpack']),))
-        english = self.view.value('ui_language')['code'] == 'en'
+        from war3_error_messages import localized_reason
+        language = self.view.value('ui_language')['code']
         restored = sum(report['restored'] for _, report in reports)
         present = sum(report['present'] for _, report in reports)
         skipped = sum(len(report['skipped']) for _, report in reports)
-        summary = (f' · Backpack: {restored} restored, {present} already present, {skipped} skipped' if english else
-                   f'；背包已补回 {restored} 件，已有 {present} 件，跳过 {skipped} 件')
+        summary = {
+            'en': f' · Backpack: {restored} restored, {present} already present, {skipped} skipped',
+            'fr': f' · Sac à dos\u00a0: {restored} rétablis, {present} déjà présents, {skipped} ignorés',
+        }.get(language, f'；背包已补回 {restored} 件，已有 {present} 件，跳过 {skipped} 件')
         if skipped:
+            line = {'en': 'Saved slot {slot}, {item} ×{quantity} · {reason}',
+                    'fr': 'Emplacement enregistré {slot}, {item} ×{quantity} · {reason}'}.get(
+                        language, '原第 {slot} 格 {item} ×{quantity} · {reason}')
             lines = []
             for target, report in reports:
                 for row in report['skipped']:
-                    item = format_rawcode(row['rawcode'])
                     prefix = f'0x{target:x} · ' if batch is not None else ''
-                    detail = (f"Saved slot {row['slot'] + 1}, {item} ×{row['quantity']} · {row['reason_en']}" if english else
-                              f"原第 {row['slot'] + 1} 格 {item} ×{row['quantity']} · {row['reason']}")
-                    lines.append(prefix + detail)
-            self.view.value('root').after(0, self.view.value('messagebox').showwarning,
-                'Some backpack items were skipped' if english else '部分背包物品跳过', '\n'.join(lines))
+                    lines.append(prefix + line.format(slot=row['slot'] + 1, item=format_rawcode(row['rawcode']),
+                                                      quantity=row['quantity'],
+                                                      reason=localized_reason(row, language)))
+            title = {'en': 'Some backpack items were skipped',
+                     'fr': 'Certains objets du sac à dos ont été ignorés'}.get(language, '部分背包物品跳过')
+            self.view.value('root').after(0, self.view.value('messagebox').showwarning, title, '\n'.join(lines))
         return summary
 
     def extension_save_all_loadouts(self, *, with_backpack=False) -> str:
@@ -1996,13 +2018,19 @@ class TrainerApplication:
             'No backpack saved for this hero': '方案里没有这个英雄的背包记录',
             'No unique matching saved hero': '没有匹配的方案，或同类英雄有多份方案',
         }
-        english = self.view.value('ui_language')['code'] == 'en'
-        details = tuple(dict.fromkeys(reason if english else reasons.get(reason, reason) for _, reason in skipped))
-        summary = ('. Skipped: ' + ', '.join(details)) if english else ('；跳过原因：' + '、'.join(details))
+        from war3_ui_i18n import localize_english
+        language = self.view.value('ui_language')['code']
+
+        def text(reason):
+            return reasons.get(reason, reason) if language == 'zh' else localize_english(reason, language)
+
+        details = tuple(dict.fromkeys(text(reason) for _, reason in skipped))
+        summary = {'en': '. Skipped: ' + ', '.join(details),
+                   'fr': '. Ignorés\u00a0: ' + ', '.join(details)}.get(language, '；跳过原因：' + '、'.join(details))
         if not batch.get('saved') and not batch.get('restored') and not batch.get('failures'):
             error = ValueError('这次没有可保存或恢复套装的选中英雄。请查看各目标的跳过原因。')
             error.user_details=[dict(scope='套装操作',file=f'第 {index} 个跳过的目标',
-                message=reason if english else reasons.get(reason,reason)) for index,(_,reason) in enumerate(skipped,1)]
+                message=text(reason)) for index,(_,reason) in enumerate(skipped,1)]
             raise error
         return summary
 
@@ -2056,8 +2084,13 @@ class TrainerApplication:
                       if row['status'] in ('failed','unverified','skipped')]
         if exceptions:
             error=RuntimeError(text + '。请查看各目标的结果。')
-            error.user_details = [dict(scope='英雄天赋',file=f'第 {index} 个选中目标',
-                message=(row.get('explanation') or {}).get('reason') or row['reason'])
+            from war3_error_messages import localized_reason
+            language = self.view.value('ui_language')['code']
+            scope, target = {'en': ('Hero talents', 'Selected target {}'),
+                             'fr': ('Talents du héros', 'Cible sélectionnée {}')}.get(
+                                 language, ('英雄天赋', '第 {} 个选中目标'))
+            error.user_details = [dict(scope=scope,file=target.format(index),
+                message=localized_reason(row.get('explanation') or dict(reason=row['reason']), language))
                 for index,row in exceptions]
             error.report={'operation':'talent_batch','batch_failures':tuple(
                 row['explanation'] for row in result['results'] if row['status'] in ('failed', 'unverified') and row.get('explanation')),
@@ -2135,13 +2168,13 @@ class TrainerApplication:
             def confirm() -> None:
                 if self.view.value('state').get('closing'):
                     return
-                prompt = f'永久销毁物品 {code}？物品及其效果将被移除，不能撤销。' if self.view.value('ui_language')['code'] != 'en' else f'Permanently destroy item {code}? The item and its effects will be removed. This cannot be undone.'
+                prompt = f'永久销毁物品 {code}？物品及其效果将被移除，不能撤销。' if self.view.value('ui_language')['code'] == 'zh' else f'Permanently destroy item {code}? The item and its effects will be removed. This cannot be undone.'
                 if self.view.value('messagebox').askyesno(self.view.value('ui_text')('确认销毁'), prompt, parent=self.view.value('root')):
 
                     def execute() -> str:
                         snapshot = target.destroy_extension_item_24268(area, slot, expected=expected)
                         self.view.value('root').after(0, self.populate_extension_snapshot, snapshot)
-                        return f'已销毁 {code}，物品对象及槽位引用已验证清理' if self.view.value('ui_language')['code'] != 'en' else f'Destroyed {code}; object retirement and inventory cleanup were verified'
+                        return f'已销毁 {code}，物品对象及槽位引用已验证清理' if self.view.value('ui_language')['code'] == 'zh' else f'Destroyed {code}; object retirement and inventory cleanup were verified'
                     self.call_async(execute, operation_key='extension_destroy')
             self.view.value('root').after(0, confirm)
             return self.view.value('ui_text')('等待确认销毁')

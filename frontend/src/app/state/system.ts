@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { api } from '../../lib/api'
-import type { SystemStatus } from '../../lib/types'
+import type { SystemStatus, UiLanguage } from '../../lib/types'
 
 const INITIAL: SystemStatus = {
   appVersion: '',
@@ -23,7 +23,7 @@ interface SystemState {
   connecting: boolean
   /** performance.now() when `connected` last turned true; the console uses it for the reveal. */
   connectedAt: number
-  /** Backend translations for English mode, from set_ui_language. */
+  /** Backend translations for the English or French interface, from set_ui_language. */
   translations: Record<string, string>
 
   setBridgeReady(): void
@@ -35,7 +35,7 @@ interface SystemState {
   connect(pid?: number | null): Promise<void>
   cancelDiscovery(): Promise<void>
   setHotkeysEnabled(enabled: boolean): Promise<void>
-  setLanguage(language: 'zh' | 'en', remember?: boolean): Promise<void>
+  setLanguage(language: UiLanguage, remember?: boolean): Promise<void>
 }
 
 let pending: Promise<void> | null = null
@@ -100,7 +100,7 @@ export const useSystem = create<SystemState>()((set, get) => ({
       const result = await api.setUiLanguage(language, remember)
       if (result?.success) {
         set(st => ({ translations: result.translations ?? {}, status: { ...st.status, language } }))
-        document.documentElement.lang = language === 'en' ? 'en' : 'zh-CN'
+        document.documentElement.lang = language === 'zh' ? 'zh-CN' : language
       }
     } catch { /* reported by callApi */ }
     await get().refresh(true)

@@ -1,8 +1,8 @@
 {
-  "version": "2.2.10",
-  "exe_sha256": "85181d3628634d54b598753f5aab4fef8eb3137ba6b1283c4f83a51a7ca2ac8c",
-  "production_inputs": 522,
-  "packaged_modules": 202,
+  "version": "2.2.11",
+  "exe_sha256": "5899b79f1ce2f4d2d3f3742c21bce985b38268e2d7d412c64c9fe505d6daf727",
+  "production_inputs": 543,
+  "packaged_modules": 205,
   "native_dlls_sha256": {
     "tools\\war3_bridge_24268.dll": "03C1B40ABA21887649A370953B5AAC1D9ACCB398E105B334210662BAB89829CE",
     "tools\\war3_mpq.dll": "6CD644F3C091C2FFF6430CBF612DBBF6657D8508941FBA2E925CAADFA7A04DA6",

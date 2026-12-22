@@ -4,7 +4,7 @@
 // Data shapes follow src/lib/types.ts; values are illustrative.
 import type {
   AbilityFieldRow, BagItemRow, CandidateUnit, EquipmentItemRow, ExtensionsSnapshot, GoldMineData, HotkeyItem, ItemFieldRow, LockItem, ResourceGroup,
-  ResourceSnapshot, SelectedUnitData, SystemStatus, TalentRow, UnitFieldRow,
+  ResourceSnapshot, SelectedUnitData, SystemStatus, TalentRow, UiLanguage, UnitFieldRow,
 } from '../../lib/types'
 import type { DefinitionMode, DefinitionProgress, MapCatalogChange, MapCatalogProgress, MapCatalogRow, MapScriptOptions, MapScriptProgress } from '../../lib/api'
 
@@ -12,8 +12,8 @@ const params = new URLSearchParams(location.search)
 /** ?mock=connected starts already connected. */
 let connected = params.get('mock') === 'connected'
 let hotkeysOn = true
-/** ?lang=en starts in English. */
-let language: 'zh' | 'en' = params.get('lang') === 'en' ? 'en' : 'zh'
+/** ?lang=en or ?lang=fr starts in English or French. */
+let language: UiLanguage = params.get('lang') === 'en' ? 'en' : params.get('lang') === 'fr' ? 'fr' : 'zh'
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
 const hex = (n: number) => `0x${n.toString(16).toUpperCase()}`
 
@@ -407,7 +407,7 @@ const handlers: Record<string, (...args: any[]) => unknown> = {
   async connect_process() { await wait(900); connected = true; return { success: true, status: status() } },
   cancel_discovery: () => ({ success: true }),
   set_hotkeys_enabled: (on: boolean) => { hotkeysOn = on; return { success: true, enabled: on, status: '' } },
-  set_ui_language: (lang: 'zh' | 'en') => { language = lang; return { success: true, language: lang, translations: {} } },
+  set_ui_language: (lang: UiLanguage) => { language = lang; return { success: true, language: lang, translations: {} } },
 
   get_resource_snapshot: snapshot,
   async refresh_resources() { await wait(600); return { success: true, data: snapshot() } },

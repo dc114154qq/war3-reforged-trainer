@@ -206,7 +206,7 @@ def _custom_ids(archive,prefix,journal=None):
                 try:result.update(object_ids(raw,extended=extended,diagnostics=details))
                 except DefinitionError as exc:
                     if journal:journal.event('custom_object_failed',name=name,**details)
-                    raise DefinitionError('读取 '+name+' 失败：'+str(exc)) from exc
+                    raise DefinitionError(f'读取 {name} 失败：{exc}') from exc
                 if journal:journal.event('custom_object_verified',name=name,**details)
     return result
 

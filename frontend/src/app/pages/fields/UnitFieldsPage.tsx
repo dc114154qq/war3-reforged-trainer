@@ -6,7 +6,8 @@ import type { NativeUnitField, NativeUnitFieldsData } from '../../../lib/types'
 import { useCatalogName } from '../../state/catalog'
 import { useCommandCard } from '../../state/commands'
 import { useSystem } from '../../state/system'
-import { useT } from '../../i18n'
+import { heading, useT } from '../../i18n'
+import { unitFieldName } from './unitFieldNames'
 import { FieldTable, type FieldRow } from '../common/FieldTable'
 import { Status, usePending } from '../common/Layout'
 import { floatChange } from './shared'
@@ -17,7 +18,7 @@ const textValue = (v: NativeUnitField['value']) => v === null ? '—' : typeof v
 export default function UnitFieldsPage() {
   const t = useT()
   const connected = useSystem(st => st.status.connected)
-  const english = useSystem(st => st.status.language === 'en')
+  const language = useSystem(st => st.status.language)
   const { pending, run } = usePending()
   const [data, setData] = useState<NativeUnitFieldsData | null>(null)
   const [query, setQuery] = useViewState('unit-fields.query', '')
@@ -63,7 +64,7 @@ export default function UnitFieldsPage() {
     && (!q || [r.label, r.labelEn, r.code, r.constant, r.category, r.note, textValue(r.value)].join(' ').toLowerCase().includes(q)))
   const rows: FieldRow[] = visible.map(r => ({
     id: r.key, group: r.category,
-    name: english ? `${r.labelEn || r.constant}${r.weapon ? ` (${r.weapon})` : ''}` : r.label,
+    name: language === 'zh' ? r.label : unitFieldName(r.code, r.labelEn, r.weapon, language) ?? r.constant,
     sub: `${r.code} · ${r.constant}`, value: textValue(r.value), type: r.kind,
     note: t(r.note), readOnly: busy || !r.writable || r.value === null,
     status: changed.has(r.key) ? '已写入' : r.writable && r.value !== null ? '可修改' : '只读',
@@ -91,7 +92,7 @@ export default function UnitFieldsPage() {
       <div className={s.filters}>
         <TextField variant="search" className={s.search} aria-label={t('搜索单位字段')} placeholder={t('搜索名称、字段代码或说明')} value={query} onChange={e => setQuery(e.target.value)} />
         <Select aria-label={t('按分类筛选')} value={category} onChange={e => setCategory(e.target.value)} options={[
-          { value: '', label: t('全部分类') }, ...categories.map(c => ({ value: c, label: t(c) })),
+          { value: '', label: t('全部分类') }, ...categories.map(c => ({ value: c, label: heading(t(c)) })),
         ]} />
         <Checkbox label={t('只看可修改字段')} checked={writableOnly} onChange={e => setWritableOnly(e.target.checked)} />
         <span className={s.summary}>{visible.length} / {all.length}</span>

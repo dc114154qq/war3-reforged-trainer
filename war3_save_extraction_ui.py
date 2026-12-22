@@ -7,6 +7,7 @@ from pathlib import Path
 from queue import Empty, Queue
 import threading
 from tkinter import StringVar, Text, filedialog, messagebox, ttk
+from war3_ui_i18n import ui_text_choice
 
 class SaveExtractionTab(ttk.Frame):
 
@@ -20,7 +21,7 @@ class SaveExtractionTab(ttk.Frame):
         self.cancel = threading.Event()
         self.busy = False
         self.rows = []
-        self._message = ('先在地图里生成存档码，再读取文件或扫描游戏；存档码不会自动输入游戏。', 'Generate a save code in the map first, then read its file or scan the game. No command is sent to the game.')
+        self._message = (('先在地图里生成存档码，再读取文件或扫描游戏；存档码不会自动输入游戏。', 'Generate a save code in the map first, then read its file or scan the game. No command is sent to the game.'),)
         self.status = StringVar(self)
         self.detail = StringVar(self)
         self.prefix = StringVar(self, '-load')
@@ -95,12 +96,16 @@ class SaveExtractionTab(ttk.Frame):
         button.grid(row=row, column=column, padx=4)
         self.actions.append(button)
 
-    def _say(self, zh, en):
-        self._message = (zh, en)
-        self.status.set(self._message[1 if self.get_language() == 'en' else 0])
+    def _text(self, zh, en):
+        return ui_text_choice(self.get_language(), zh, en)
+
+    def _say(self, *parts):
+        """Show a status made of (Chinese, English) sentence pairs; each is translated on its own."""
+        self._message = parts
+        self.status.set(' '.join(self._text(zh, en) for zh, en in parts))
 
     def refresh_language(self):
-        self.status.set(self._message[1 if self.get_language() == 'en' else 0])
+        self._say(*self._message)
         for i, row in enumerate(self.rows):
             if self.tree.exists(str(i)):
                 self.tree.item(str(i), values=(self._kind(row), row.command or row.code, row.source))
@@ -108,8 +113,8 @@ class SaveExtractionTab(ttk.Frame):
 
     def _kind(self, row):
         if row.kind == 'fragment':
-            return '原始片段' if self.get_language() == 'zh' else 'Raw fragment'
-        return '存档码候选' if self.get_language() == 'zh' else 'Code candidate'
+            return self._text('原始片段', 'Raw fragment')
+        return self._text('存档码候选', 'Code candidate')
 
     def _error(self, exc):
         from war3_error_messages import describe_error, format_error
@@ -117,7 +122,7 @@ class SaveExtractionTab(ttk.Frame):
             self.services.log_extraction_failure(exc)
         except Exception as error:
             exc.log_write_error = repr(error)
-        messagebox.showerror('错误' if self.get_language() == 'zh' else 'Error', format_error(exc, self.get_language()), parent=self.winfo_toplevel())
+        messagebox.showerror(self._text('错误', 'Error'), format_error(exc, self.get_language()), parent=self.winfo_toplevel())
         self.status.set(describe_error(exc, self.get_language())['reason'])
 
     def _start(self, work, *, game=False):
@@ -128,7 +133,7 @@ class SaveExtractionTab(ttk.Frame):
         for button in self.actions:
             button.state(['disabled'])
         self.cancel_button.state(['!disabled'])
-        self._say('正在提取，可随时停止；其他游戏功能不受本次提取结果影响。', 'Extracting; you can stop at any time. The result does not block other game operations.')
+        self._say(('正在提取，可随时停止；其他游戏功能不受本次提取结果影响。', 'Extracting; you can stop at any time. The result does not block other game operations.'))
 
         def worker():
             try:
@@ -169,7 +174,7 @@ class SaveExtractionTab(ttk.Frame):
             while True:
                 kind, result = self.events.get_nowait()
                 if kind == 'progress':
-                    self._say(f'已读取 {result.get('bytes', 0) / 1048576:.1f} MB，找到 {result.get('candidates', 0)} 个候选。', f'Read {result.get('bytes', 0) / 1048576:.1f} MB; found {result.get('candidates', 0)} candidates.')
+                    self._say((f'已读取 {result.get('bytes', 0) / 1048576:.1f} MB，找到 {result.get('candidates', 0)} 个候选。', f'Read {result.get('bytes', 0) / 1048576:.1f} MB; found {result.get('candidates', 0)} candidates.'))
                 elif kind == 'error':
                     self._finish()
                     self._error(result)
@@ -182,7 +187,7 @@ class SaveExtractionTab(ttk.Frame):
 
     def _display(self, result):
         if 'exported' in result:
-            self._say('已导出提取结果：' + str(result['exported']), 'Exported results: ' + str(result['exported']))
+            self._say(('已导出提取结果：' + str(result['exported']), 'Exported results: ' + str(result['exported'])))
             return
         self.rows = list(result.get('codes', ()))
         for item in self.tree.get_children():
@@ -197,25 +202,23 @@ class SaveExtractionTab(ttk.Frame):
         partial = not result.get('complete', True)
         reason = result.get('stop_reason', '')
         limits = {'time_limit': ('扫描时间已到，可再试一次或改读存档码文件。', 'Scan time limit reached; retry or read the save-code file.'), 'size_limit': ('扫描容量已到，未扫描全部内存。', 'Scan size limit reached; not all memory was scanned.'), 'cancelled': ('已停止提取。', 'Extraction stopped.')}
-        zh, en = limits.get(reason, ('部分文件或内存未读出。' if partial else '读取已完成。', 'Some files or memory could not be read.' if partial else 'Read completed.'))
+        parts = [(f'找到 {len(self.rows)} 个存档码或片段。', f'Found {len(self.rows)} code candidates or fragments.'),
+                 limits.get(reason, ('部分文件或内存未读出。', 'Some files or memory could not be read.') if partial else ('读取已完成。', 'Read completed.'))]
         warnings = result.get('warnings', ())
         if warnings:
             error = self.services.SaveExtractionError('部分存档码文件未能读取；已提取的结果仍可复制，其余游戏操作可继续。')
             error.report = {'operation': 'save_extraction', 'file_failures': warnings}
             try:
                 path = self.services.log_extraction_failure(error)
-                zh += f' {len(warnings)} 个文件未读出，诊断日志：{path}'
-                en += f' {len(warnings)} files failed; diagnostic log: {path}'
+                parts.append((f'{len(warnings)} 个文件未读出，诊断日志：{path}', f'{len(warnings)} files failed; diagnostic log: {path}'))
             except OSError:
-                zh += ' 诊断日志未能保存。'
-                en += ' Diagnostic log could not be saved.'
+                parts.append(('诊断日志未能保存。', 'Diagnostic log could not be saved.'))
         if not self.rows:
-            zh += ' 没有找到明确的存档码，请先在游戏里按地图说明保存，再读取文件或扫描。'
-            en += ' No explicit save code found. Save in the map first, then read its file or scan.'
-        self._say(f'找到 {len(self.rows)} 个存档码或片段。' + zh, f'Found {len(self.rows)} code candidates or fragments. ' + en)
+            parts.append(('没有找到明确的存档码，请先在游戏里按地图说明保存，再读取文件或扫描。', 'No explicit save code found. Save in the map first, then read its file or scan.'))
+        self._say(*parts)
 
     def choose_directory(self):
-        path = filedialog.askdirectory(parent=self.winfo_toplevel(), initialdir=self.services.documents_directory(), title='选择存档码目录' if self.get_language() == 'zh' else 'Choose save-code directory')
+        path = filedialog.askdirectory(parent=self.winfo_toplevel(), initialdir=self.services.documents_directory(), title=self._text('选择存档码目录', 'Choose save-code directory'))
         if path:
             self.directory.set(path)
 
@@ -252,12 +255,13 @@ class SaveExtractionTab(ttk.Frame):
         row = self.selected()
         if row is None:
             return
-        if self.get_language() == 'en':
-            text = 'A raw fragment is not a complete load command. The map decides how to combine it.' if row.kind == 'fragment' else 'Candidate read successfully; validity, player binding and recency must be checked by the original map.'
-            self.detail.set(f'{row.command or row.code}\nSource: {row.source}\n{text}')
-        else:
-            text = '这是原始片段，不是完整载入指令，拼接规则由地图决定。' if row.kind == 'fragment' else '已读出候选；是否有效、属于哪个玩家、是不是最新存档，以原地图载入结果为准。'
-            self.detail.set(f'{row.command or row.code}\n来源：{row.source}\n{text}')
+        text = (self._text('这是原始片段，不是完整载入指令，拼接规则由地图决定。',
+                           'A raw fragment is not a complete load command. The map decides how to combine it.')
+                if row.kind == 'fragment' else
+                self._text('已读出候选；是否有效、属于哪个玩家、是不是最新存档，以原地图载入结果为准。',
+                           'Candidate read successfully; validity, player binding and recency must be checked by the original map.'))
+        source = self._text('来源：', 'Source: ')
+        self.detail.set(f'{row.command or row.code}\n{source}{row.source}\n{text}')
 
     def copy_selected(self, raw=False):
         try:
@@ -268,7 +272,7 @@ class SaveExtractionTab(ttk.Frame):
                 raise self.services.SaveExtractionError('这条是原始片段，没有完整载入指令；可使用“复制原始码”。')
             self.clipboard_clear()
             self.clipboard_append(row.code if raw else row.command)
-            self._say('已复制，请回到原地图按它的载入规则使用。', "Copied. Use the original map's load procedure.")
+            self._say(('已复制，请回到原地图按它的载入规则使用。', "Copied. Use the original map's load procedure."))
         except Exception as exc:
             self._error(exc)
 

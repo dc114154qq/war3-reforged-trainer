@@ -87,15 +87,15 @@ def check_script(raw, folder, *, label, library='auto', cancel=None, include_bli
         number,detail=match.groups()
         symbol=re.search(r'(?:Undeclared|Undefined) (function|variable) ([A-Za-z_][A-Za-z_0-9]*)',detail)
         if symbol:
-            meaning=('调用了未声明函数 '+symbol[2]+'，可能依赖其他游戏接口或插件。' if symbol[1]=='function'
-                     else '使用了未声明变量 '+symbol[2]+'。')
+            meaning=(f'调用了未声明函数 {symbol[2]}，可能依赖其他游戏接口或插件。' if symbol[1]=='function'
+                     else f'使用了未声明变量 {symbol[2]}。')
         elif 'syntax error' in detail.lower():
             meaning='语法不符合 JASS 规则。'
         elif 'already defined' in detail.lower() or 'allready defined' in detail.lower():
             meaning='名称与已有声明或保留类型重复。'
         else:
             meaning='未通过参数类型、返回值或语法检查，详细记录见日志。'
-        translated.append('第 '+number+' 行：'+meaning)
+        translated.append(f'第 {number} 行：{meaning}')
     reason = '\n'.join(translated) or '脚本没有通过语法或类型检查，详细记录见日志。'
     exc = DefinitionError(f'{label}：脚本语法或接口检查未通过，原文件已保留。\n{reason}\n完整检查记录：{log}')
     exc.diagnostic_log_path = str(log)

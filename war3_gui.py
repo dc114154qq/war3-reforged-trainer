@@ -231,7 +231,8 @@ def run_gui(initial_pid: int | None=None, initial_hotkeys_enabled: bool=False, *
 
         def source_text(self) -> str:
             return self._source_text
-    language_choice = tk.StringVar(value='中文' if ui_language['code'] == 'zh' else 'English')
+    language_names = {'zh': '中文', 'en': 'English', 'fr': 'Français'}
+    language_choice = tk.StringVar(value=language_names.get(ui_language['code'], 'English'))
     status = LocalizedStringVar(value='正在连接 Warcraft III...')
     view.bind('status', status)
     pid_var = tk.StringVar(value=str(initial_pid) if initial_pid is not None else '')
@@ -516,7 +517,7 @@ def run_gui(initial_pid: int | None=None, initial_hotkeys_enabled: bool=False, *
         artifact_plan_panel.refresh_language()
 
     def on_language_changed(_event: object | None=None) -> None:
-        ui_language['code'] = 'zh' if language_choice.get() == '中文' else 'en'
+        ui_language['code'] = next((code for code, name in language_names.items() if name == language_choice.get()), 'en')
         refresh_gui_language()
         save_preferences(language=ui_language['code'])
 
@@ -565,7 +566,7 @@ def run_gui(initial_pid: int | None=None, initial_hotkeys_enabled: bool=False, *
     language_frame = ttk.Frame(top)
     language_frame.pack(side='right')
     ttk.Label(language_frame, text='语言').pack(side='left', padx=(8, 4))
-    language_selector = ttk.Combobox(language_frame, textvariable=language_choice, values=('中文', 'English'), width=9, state='readonly')
+    language_selector = ttk.Combobox(language_frame, textvariable=language_choice, values=tuple(language_names.values()), width=9, state='readonly')
     language_selector.pack(side='left')
     language_selector.bind('<<ComboboxSelected>>', on_language_changed)
     ttk.Label(top, textvariable=status).pack(side='right', padx=(8, 0))

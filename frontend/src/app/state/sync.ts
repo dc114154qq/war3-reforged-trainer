@@ -69,8 +69,9 @@ export function startSync(): () => void {
     const system = useSystem.getState()
     system.setBridgeReady()
     await system.refresh()
-    // Startup in English needs the backend's translation table once.
-    if (useSystem.getState().status.language === 'en') await system.setLanguage('en', false)
+    // Startup in English or French needs the backend's translation table once.
+    const language = useSystem.getState().status.language
+    if (language !== 'zh') await system.setLanguage(language, false)
     await Promise.all([
       useUnit.getState().loadSnapshot(),
       useResources.getState().poll(),

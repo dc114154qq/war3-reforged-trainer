@@ -20,6 +20,8 @@ class ArtifactPlanError(ValueError):
         super().__init__(self.message('zh'))
 
     def message(self, language='zh'):
+        if language == 'fr':
+            return self._french_message()
         english = language == 'en'
         if self.reason == 'code':
             return (f'Slot {self.slot}: enter a four-character item code (case-sensitive).'
@@ -31,6 +33,16 @@ class ArtifactPlanError(ValueError):
             return (f'The saved plan could not be read. Edit the plan or restore defaults before applying. The original file is preserved: {self.path}'
                     if english else f'已保存的方案读取失败，请修改方案或恢复默认后再执行。当前显示默认方案，原文件已保留：{self.path}')
         return ('The plan must contain six item codes.' if english else '装备方案需要填写六个物品代码。')
+
+    def _french_message(self):
+        if self.reason == 'code':
+            return f'Emplacement {self.slot}\u00a0: saisissez un code d’objet de quatre caractères (sensible à la casse).'
+        if self.reason == 'save':
+            return f'Le plan n’a pas été enregistré. Vérifiez que ce fichier est accessible en écriture\u00a0: {self.path}'
+        if self.reason == 'load':
+            return ('Le plan enregistré n’a pas pu être lu. Modifiez le plan ou rétablissez les valeurs par défaut avant de l’appliquer. '
+                    f'Le fichier d’origine est conservé\u00a0: {self.path}')
+        return 'Le plan doit contenir six codes d’objet.'
 
 
 @dataclass(frozen=True)

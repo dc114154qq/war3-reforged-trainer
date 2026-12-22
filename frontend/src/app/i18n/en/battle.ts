@@ -89,6 +89,9 @@ const en: Record<string, string> = {
   '立刻把所有锁定值写进游戏一次，不等定时写入。': 'Write every locked value to the game once, now.',
   '修改器会定时把这些值写回游戏。解冻后不再守护，游戏里的数值会照常变化。': 'The trainer keeps writing these values back to the game. Once thawed, they change normally again.',
   '还没有锁定任何值。在“选中单位”或“玩家资源”里点锁定按钮添加。': 'Nothing is locked. Use the lock buttons on Selected unit or Resources.',
+  // Resource group sources reported by the backend
+  '3.0 indexed player properties': '3.0 indexed player properties',
+  'persistent native player state': 'Persistent native player state',
 }
 
 export default en

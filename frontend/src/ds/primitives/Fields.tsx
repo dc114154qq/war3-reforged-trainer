@@ -9,6 +9,8 @@ export interface PillOption<T extends string> {
   value: T
   label: string
   count?: number
+  /** Tooltip shown on hover, e.g. a longer description of the choice. */
+  title?: string
 }
 
 /** Single-choice filter. Arrow keys move the choice, as in a radio group. */
@@ -41,6 +43,7 @@ export function PillGroup<T extends string>({ options, value, onChange, label, c
             aria-checked={checked}
             tabIndex={checked ? 0 : -1}
             className={s.pill}
+            title={o.title}
             onClick={() => onChange(o.value)}
             onKeyDown={e => onKeyDown(e, i)}
           >

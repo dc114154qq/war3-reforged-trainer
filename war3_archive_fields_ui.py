@@ -7,6 +7,7 @@ from queue import Empty, Queue
 import threading
 from tkinter import StringVar, filedialog, messagebox, ttk
 from war3_save_extraction_ui import SaveExtractionTab
+from war3_ui_i18n import ui_text_choice
 
 class ArchiveFieldsTab(ttk.Frame):
 
@@ -22,7 +23,7 @@ class ArchiveFieldsTab(ttk.Frame):
         self.files, self.rows, self.actions, self.translations = ([], (), [], [])
         self.directory = StringVar(self, str(self.services.documents_directory() / 'Warcraft III'))
         self.file_path, self.detail, self.status = (StringVar(self), StringVar(self), StringVar(self))
-        self._status = ('先扫描目录或选择文件；读当前英雄前，请在游戏中载入存档并选中英雄。', 'Scan a folder or choose a file. To read current heroes, load the save and select them in the game.')
+        self._status = (('先扫描目录或选择文件；读当前英雄前，请在游戏中载入存档并选中英雄。', 'Scan a folder or choose a file. To read current heroes, load the save and select them in the game.'),)
         self.panes = ttk.Notebook(self)
         self.panes.pack(fill='both', expand=True)
         page = ttk.Frame(self.panes, padding=8)
@@ -83,7 +84,7 @@ class ArchiveFieldsTab(ttk.Frame):
         self.after(100, self._poll)
 
     def _text(self, zh, en):
-        return zh if self.get_language() == 'zh' else en
+        return ui_text_choice(self.get_language(), zh, en)
 
     def _label(self, parent, zh, en, **kwargs):
         widget = ttk.Label(parent, text=zh, justify='left', **kwargs)
@@ -96,9 +97,10 @@ class ArchiveFieldsTab(ttk.Frame):
         self.translations.append((widget, zh, en))
         return widget
 
-    def _say(self, zh, en):
-        self._status = (zh, en)
-        self.status.set(self._text(zh, en))
+    def _say(self, *parts):
+        """Show a status made of (Chinese, English) sentence pairs; each is translated on its own."""
+        self._status = parts
+        self.status.set(' '.join(self._text(zh, en) for zh, en in parts))
 
     def refresh_language(self):
         self.notebook.tab(self, text=self._text('存档提取', 'Save extraction'))
@@ -111,7 +113,7 @@ class ArchiveFieldsTab(ttk.Frame):
         self.panes.tab(self.page, text=self._text('战役存档／英雄', 'Campaign saves / heroes'))
         self.codes_tab.refresh_language()
         self.panes.tab(self.codes_tab, text=self._text('RPG 存档码', 'RPG save codes'))
-        self.status.set(self._text(*self._status))
+        self._say(*self._status)
         if not self.busy and self.get_trainer is None:
             self.live_button.state(['disabled'])
 
@@ -136,7 +138,7 @@ class ArchiveFieldsTab(ttk.Frame):
             self.rows = ()
             self.detail.set('')
             self.tree.delete(*self.tree.get_children())
-        self._say('正在读取，请稍候。', 'Reading, please wait.')
+        self._say(('正在读取，请稍候。', 'Reading, please wait.'))
 
         def worker():
             try:
@@ -174,7 +176,7 @@ class ArchiveFieldsTab(ttk.Frame):
                 elif kind == 'files':
                     self._display_files(result)
                 elif kind == 'export':
-                    self._say('已导出：' + result, 'Exported: ' + result)
+                    self._say(('已导出：' + result, 'Exported: ' + result))
                 else:
                     self._display(result)
         except Empty:
@@ -199,9 +201,11 @@ class ArchiveFieldsTab(ttk.Frame):
         if self.files:
             self.file_tree.selection_set('0')
             self.select_file()
-        self._say(f'找到 {len(self.files)} 个存档／缓存文件，选择一个后读取。', f'Found {len(self.files)} save/cache files; select one to read.')
-        if not result['complete']:
-            self._say(self._status[0] + ' 部分目录未扫描完。', self._status[1] + ' Some folders were not fully scanned.')
+        found = (f'找到 {len(self.files)} 个存档／缓存文件，选择一个后读取。', f'Found {len(self.files)} save/cache files; select one to read.')
+        if result['complete']:
+            self._say(found)
+        else:
+            self._say(found, ('部分目录未扫描完。', 'Some folders were not fully scanned.'))
         if result.get('warnings'):
             error = self.services.SaveExtractionError('部分目录未能读取；已找到的文件仍可使用。')
             error.report = {'operation': 'archive_file_scan', 'warnings': result['warnings']}
@@ -243,36 +247,32 @@ class ArchiveFieldsTab(ttk.Frame):
         self.result = result
         self.rows = self.services.display_rows(result)
         self.tree.delete(*self.tree.get_children())
-        types = {'integer': '整数', 'real': '小数', 'boolean': '开关', 'string': '文字', 'hero': '单位', 'item': '物品', 'ability': '技能'}
+        types = {'zh': {'integer': '整数', 'real': '小数', 'boolean': '开关', 'string': '文字', 'hero': '单位', 'item': '物品', 'ability': '技能'},
+                 'fr': {'integer': 'entier', 'real': 'réel', 'boolean': 'booléen', 'string': 'texte', 'hero': 'unité', 'item': 'objet', 'ability': 'compétence'}}.get(self.get_language(), {})
         for index, row in enumerate(self.rows):
-            shown = (row[0], row[1], types.get(row[2], row[2]) if self.get_language() == 'zh' else row[2], str(row[3]))
+            shown = (row[0], row[1], types.get(row[2], row[2]), str(row[3]))
             self.tree.insert('', 'end', iid=str(index), values=shown)
         if self.rows:
             self.tree.selection_set('0')
             self.show_detail()
         heroes = len(result.get('heroes', result.get('live_heroes', ())))
-        zh = f'已读取 {len(self.rows)} 个展示字段，{heroes} 个保存单位／当前英雄。'
-        en = f'Read {len(self.rows)} displayed fields and {heroes} stored units / current heroes.'
+        parts = [(f'已读取 {len(self.rows)} 个展示字段，{heroes} 个保存单位／当前英雄。',
+                  f'Read {len(self.rows)} displayed fields and {heroes} stored units / current heroes.')]
         if result['source_kind'] == 'loaded_game_snapshot':
-            zh += ' 来源：当前已载入游戏；不会写回游戏。'
-            en += ' Source: the currently loaded game; no game data was written.'
+            parts.append(('来源：当前已载入游戏；不会写回游戏。', 'Source: the currently loaded game; no game data was written.'))
         else:
-            zh += ' 来源：保存时的战役缓存，不等于当前英雄状态。'
-            en += ' Source: saved campaign cache, which may differ from the current hero.'
+            parts.append(('来源：保存时的战役缓存，不等于当前英雄状态。', 'Source: saved campaign cache, which may differ from the current hero.'))
         if not result.get('complete', True):
             error = self.services.SaveExtractionError('部分英雄属性／背包／装备／天赋未能读取，已读出的字段仍可导出。')
             error.report = {'operation': 'archive_live_heroes', 'warnings': result.get('warnings', ())}
             try:
                 path = self.services.log_extraction_failure(error)
-                zh += f' 部分字段未读出，诊断日志：{path}'
-                en += f' Some fields were unavailable; diagnostic log: {path}'
+                parts.append((f'部分字段未读出，诊断日志：{path}', f'Some fields were unavailable; diagnostic log: {path}'))
             except OSError:
-                zh += ' 部分字段未读出；日志保存失败。'
-                en += ' Some fields were unavailable; logging failed.'
+                parts.append(('部分字段未读出；日志保存失败。', 'Some fields were unavailable; logging failed.'))
         if not self.rows:
-            zh += ' 该文件未保存英雄或进度字段，可尝试其他文件。'
-            en += ' This file has no stored unit/progress fields; try another file.'
-        self._say(zh, en)
+            parts.append(('该文件未保存英雄或进度字段，可尝试其他文件。', 'This file has no stored unit/progress fields; try another file.'))
+        self._say(*parts)
 
     def show_detail(self, _event=None):
         selected = self.tree.selection()

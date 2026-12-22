@@ -9,7 +9,7 @@ import { DataTable } from '../common/DataTable'
 import { CodexLayout, Count, GiveButton, SheetActions, SheetHead, SheetText, copyCode, useDebounced, useSearch } from './Codex'
 import s from './CatalogPage.module.css'
 
-/** The 3.0 campaign and Reforged equipment, from the official Chinese item data. */
+/** The 3.0 campaign and Reforged equipment, named and described in the game's own text for the interface language. */
 export default function Equipment3Page() {
   const t = useT()
   const connected = useSystem(st => st.status.connected)

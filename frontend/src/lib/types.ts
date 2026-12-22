@@ -1,3 +1,6 @@
+/** Interface language: Chinese (the source text), English or French. */
+export type UiLanguage = 'zh' | 'en' | 'fr';
+
 export interface SystemStatus {
   appVersion: string;
   edition: string;
@@ -9,7 +12,7 @@ export interface SystemStatus {
   bridgeProfile: number;
   hotkeysEnabled: boolean;
   statusMessage: string;
-  language: 'zh' | 'en';
+  language: UiLanguage;
 }
 
 export interface ResourceGroup {
@@ -189,6 +192,8 @@ export interface ExtensionsSnapshot {
   loadoutNames?: string[];
   currentLoadoutChoice?: string;
   talentChoices?: string[];
+  /** Names and tooltips of the official talent choices in the interface language, by rawcode. */
+  talentNames?: Record<string, { name: string; description: string }>;
   selectedTalentIid?: string;
   currentTalentChoice?: string;
   loadoutWarnings?: Record<string, unknown>;
@@ -220,6 +225,8 @@ export interface CatalogItemRow {
   rawcode: string;
   name_zh: string;
   name_en: string;
+  /** French game name, sent only when the interface is in French. */
+  name_fr?: string;
   category: string;
   /** Upgrades only: the editor's maximum level, when the catalogue records it. */
   maxLevel?: number | null;
@@ -246,14 +253,23 @@ export interface Equipment3SearchData {
 
 export interface HeroSkillRow {
   hero: string;
+  /** Unit code of the hero; stable across interface languages. */
+  unitCode?: string;
   name: string;
   code: string;
   levels: string;
   description: string;
 }
 
+/** A hero of the 3.0 skill catalog: filter value (unit code) and name in the interface language. */
+export interface HeroOption {
+  code: string;
+  name: string;
+}
+
 export interface HeroSkillsSearchData {
   heroes: string[];
+  heroOptions?: HeroOption[];
   totalCount: number;
   matchCount: number;
   rows: HeroSkillRow[];

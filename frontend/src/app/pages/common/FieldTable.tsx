@@ -1,6 +1,6 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { EditableText, Frost, Icon, Keycap } from '../../../ds'
-import { useT } from '../../i18n'
+import { heading, useT } from '../../i18n'
 import s from './FieldTable.module.css'
 
 export interface FieldRow {
@@ -111,7 +111,7 @@ export function FieldTable({
         {rows.length === 0 && <p className={s.empty}>{empty}</p>}
         {groups.map(g => (
           <div key={g.name ?? 'all'} role="rowgroup">
-            {g.name && <div className={s.group}><span>{t(g.name)}</span></div>}
+            {g.name && <div className={s.group}><span>{heading(t(g.name))}</span></div>}
             {g.rows.map(row => (
               <div
                 key={row.id}

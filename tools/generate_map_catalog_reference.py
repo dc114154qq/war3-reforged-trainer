@@ -7,7 +7,7 @@ from war3_map_objects import profile
 
 
 def generate(source,destination):
-    data=dict(schema=1,game_build='3.0.1.24371',metadata={},profiles={},files={},sources={})
+    data=dict(schema=1,game_build=json.loads((source/'manifest.json').read_text(encoding='utf-8'))['build'],metadata={},profiles={},files={},sources={})
     for locale in ('zhCN','enUS'):
         folder=source/locale;labels=sections(folder/'WorldEditStrings.txt').get('WorldEditStrings',{})
         def label(key):

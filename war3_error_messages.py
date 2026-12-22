@@ -6,6 +6,7 @@ from zipfile import BadZipFile
 
 from war3_artifact_plan import ArtifactPlanError
 from war3_native_error_messages import NATIVE_REASONS
+from war3_ui_i18n import localize_english, ui_text_choice
 
 
 _OPERATION_GROUPS = (
@@ -86,7 +87,7 @@ _GENERIC_MESSAGES = frozenset((
 
 
 def operation_name(operation, language='zh'):
-    return _OPERATIONS.get(operation, ('执行修改器操作', 'Run trainer action'))[language == 'en']
+    return ui_text_choice(language, *_OPERATIONS.get(operation, ('执行修改器操作', 'Run trainer action')))
 
 
 class CompletedWithWarning(RuntimeError):
@@ -199,6 +200,8 @@ def summarize_skips(snapshot, language='zh'):
     codes=tuple(dict.fromkeys(int(e['rawcode']).to_bytes(4,'big').decode('ascii','replace') for e in entries))
     shown=', '.join(codes[:5])
     if len(codes)>5:shown+=' ...'
+    if language=='fr':
+        return f'\u00a0; objets anciens protégés ignorés\u00a0: {shown}'
     return (f'; skipped protected legacy items: {shown}' if language=='en' else
             f'；已跳过不可丢弃的旧式物品：{shown}，其余操作可继续')
 
@@ -283,9 +286,20 @@ def _dispatch_reason(report):
     return None
 
 
-def _fallback_reason(chain, operation, report):
-    """Keep a concrete exception or observed phase when no game code is available."""
-    from war3_ui_i18n import translate_ui_text
+def _technical_tail(text):
+    """Cut a message before its technical details (codes, addresses, raw data) and final punctuation."""
+    text = re.split(r"""(?:error=|engine24268=|0x[0-9a-fA-F]+|\{\s*["'])""", text, maxsplit=1)[0]
+    return text.rstrip('。.:：;； ,\u00a0')
+
+
+def _fallback_reason(chain, operation, report, language='en'):
+    """Keep a concrete exception or observed phase when no game code is available.
+
+    The second text of the pair is French when the interface is French, English otherwise:
+    a message translated with a numbered template has no fixed English text for the French
+    table to look up.
+    """
+    from war3_ui_i18n import translate_error_message
 
     for error in chain:
         winerror=getattr(error,'winerror',None)
@@ -327,12 +341,13 @@ def _fallback_reason(chain, operation, report):
         raw = str(error).split('; engine24268=',1)[0].split('\n',1)[0]
         raw = re.sub(r'[（(]ATal\+0x[0-9a-fA-F]+[）)]','',raw)
         raw = re.sub(r'^[A-Za-z][A-Za-z0-9 /_-]*:\s*(?=[\u4e00-\u9fff])','',raw)
-        raw = raw.split('；失败详情：',1)[0]
-        raw = re.split(r"""(?:error=|engine24268=|0x[0-9a-fA-F]+|\{\s*["'])""",raw,maxsplit=1)[0].rstrip('。.:：;； ,')
+        line = raw.split('；失败详情：',1)[0]
+        raw = _technical_tail(line)
         if raw.lower() in _GENERIC_MESSAGES or not 0 < len(raw) <= 240:
             continue
         if re.search('[\u4e00-\u9fff]',raw):
-            return 'validation', (raw+'。', translate_ui_text(raw+'。','en')), True
+            translated = _technical_tail(translate_error_message(line, 'fr' if language == 'fr' else 'en'))
+            return 'validation', (raw+'。', translated+'.' if translated else ''), True
 
     if report.get('ok') is True:
         return 'after_success', ('游戏操作已经通过核对，但保存本次操作的诊断记录时出错。请先查看当前结果。',
@@ -352,11 +367,133 @@ def _fallback_reason(chain, operation, report):
 
 
 def describe_error(exc, language='zh', *, operation=''):
-    """Use recorded evidence, never treat a generic WinError as a root cause."""
+    """Use recorded evidence, never treat a generic WinError as a root cause.
+
+    French takes the English explanation and replaces each sentence that has a French
+    version; a sentence built from runtime values without one stays in English.
+
+    The result also carries the reason in English (reason_en) and French (reason_fr), so a
+    failure kept for a batch report can later be shown in any interface language.
+    """
+    diagnosis=_localized_diagnosis(exc,language,operation)
+    reasons={language:diagnosis['reason']}
+    for other in ('en','fr'):
+        if other not in reasons:
+            reasons[other]=_localized_diagnosis(exc,other,operation)['reason']
+    return {**diagnosis,'reason_en':reasons['en'],'reason_fr':reasons['fr']}
+
+
+def _localized_diagnosis(exc, language, operation):
+    diagnosis=_describe_error(exc,language,operation=operation)
+    if language=='fr':
+        diagnosis={**diagnosis,'reason':localize_english(diagnosis['reason'],language),
+                   'recovery':localize_english(diagnosis['recovery'],language)}
+    return diagnosis
+
+
+def localized_details(details, language):
+    """Error dialog detail rows in the interface language.
+
+    The scope and file of a row are labels: only known ones are translated, so map, file and
+    unit names stay as they are. Messages and impacts are translated line by line; one written
+    in English is given its French version in a French interface.
+    """
+    from war3_ui_i18n import translate_detail_label, translate_ui_text
+
+    if not details:
+        return details
+    if language=='zh':
+        return [{key:value for key,value in row.items() if not key.endswith('Texts')} for row in details]
+
+    def text(value):
+        value='' if value is None else str(value)
+        if re.search('[\u4e00-\u9fff]',value):
+            return translate_ui_text(value,language)
+        return localize_english(value,language)
+
+    rows=[]
+    for row in details:
+        row=dict(row)
+        for key in ('scope','file'):
+            if key in row:
+                row[key]=translate_detail_label(row[key],language)
+        for key in ('message','impact'):
+            texts=row.pop(key+'Texts',None)
+            if isinstance(texts,dict) and texts.get(language):
+                row[key]=texts[language]
+            elif row.get(key):
+                row[key]=text(row[key])
+        rows.append(row)
+    return rows
+
+
+def error_texts(exc):
+    """The formatted error in each interface language, for a job that shows it on a page later."""
+    return {language:format_error(exc,language) for language in ('zh','en','fr')}
+
+
+_JOB_TEXT_KEYS=frozenset(('error','reason','message'))
+_JOB_DETAIL_KEYS=frozenset(('warnings','diagnostics','details'))
+
+
+def localized_job_state(value, language):
+    """A background job's progress (map catalog, map scripts, backpack definitions) for a page.
+
+    A field kept with its translations (error and errorTexts) takes the one of the language;
+    detail rows are translated like those of the error dialogs; other errors, reasons and
+    messages are replaced only by a complete translation, otherwise the page translates them.
+    """
+    from war3_ui_i18n import localize_display_text
+
+    def text(source):
+        return localize_display_text(source,language)
+
+    if isinstance(value,list):
+        return [localized_job_state(item,language) for item in value]
+    if not isinstance(value,dict):
+        return value
+    result={}
+    for key,item in value.items():
+        texts=value.get(key+'Texts')
+        if key.endswith('Texts') and isinstance(item,dict):
+            continue
+        if isinstance(texts,dict):
+            result[key]=texts.get(language) or item
+        elif key in _JOB_DETAIL_KEYS and isinstance(item,list):
+            result[key]=localized_details([localized_job_state(row,language) for row in item],language)
+        elif key in _JOB_TEXT_KEYS and isinstance(item,str):
+            result[key]=text(item)
+        else:
+            result[key]=localized_job_state(item,language)
+    return result
+
+
+def localized_reason(entry, language):
+    """The reason of a kept failure (a describe_error result or a skip row) in the interface language.
+
+    Uses reason_en or reason_fr when the entry has them; otherwise French comes from the
+    English reason, and both translate the Chinese reason as a last resort.
+    """
+    from war3_ui_i18n import translate_error_message
+
+    reason=entry.get('reason') or ''
+    if language=='zh':
+        return reason
+    english=entry.get('reason_en')
+    if language=='fr':
+        return entry.get('reason_fr') or (localize_english(english,'fr') if english else
+                                          translate_error_message(reason,'fr'))
+    return english or translate_error_message(reason,'en')
+
+
+def _describe_error(exc, language='zh', *, operation=''):
     chain=list(_chain(exc))
     if isinstance(exc, CompletedWithWarning):
         cause = describe_error(exc.__cause__, language, operation=operation)
-        if language == 'en':
+        if language == 'fr':
+            reason = 'La valeur a été écrite et vérifiée. L’actualisation de la liste qui a suivi a échoué. ' + cause['reason']
+            recovery = 'Relisez la liste pour voir la nouvelle valeur.'
+        elif language == 'en':
             reason = 'The value was written and verified. The subsequent list refresh failed. ' + cause['reason']
             recovery = 'Read the list again to see the new value.'
         else:
@@ -492,9 +629,12 @@ def describe_error(exc, language='zh', *, operation=''):
         causes=report['batch_failures']
         prefix=report.get('batch_summary','')
         zh_causes=list(dict.fromkeys(c['reason'] for c in causes))
-        en_causes=list(dict.fromkeys(c.get('reason_en') or c['reason'] for c in causes))
+        # French causes go in the second text directly: describe_error keeps a line already in French.
+        other='fr' if language=='fr' else 'en'
+        other_causes=list(dict.fromkeys(localized_reason(c,other) for c in causes))
+        heading='Certaines cibles du lot ont échoué.' if other=='fr' else 'Some batch targets failed.'
         reason=((prefix+'。\n\n' if prefix else '')+'\n'.join('• '+cause for cause in zh_causes),
-                'Some batch targets failed.\n\n'+'\n'.join('• '+cause for cause in en_causes))
+                heading+'\n\n'+'\n'.join('• '+cause for cause in other_causes))
         category='batch';confirmed=all(c.get('reason_confirmed') for c in causes)
     failed_apis=[entry for entry in (dispatch.get('remote_api_resolution') or {}).values()
                  if isinstance(entry,dict) and entry.get('completed') is False]
@@ -558,7 +698,7 @@ def describe_error(exc, language='zh', *, operation=''):
                 f'The game returned failure code {code} while running “{operation_name(operation,"en")}” without a more specific result. Read the current state first.')
         category='unmapped_status'
     if reason is None:
-        category,reason,confirmed=_fallback_reason(chain,operation,report)
+        category,reason,confirmed=_fallback_reason(chain,operation,report,language)
     recovered=business.get('session_continuable') is True
     if recovered and business.get('no_write_rejection'):
         suffix=('本步在写入前停止，执行通道已清理；之前已完成的操作保留。','This step stopped before writing and the channel was cleaned up. Previously completed operations are retained.')
@@ -577,7 +717,7 @@ def describe_error(exc, language='zh', *, operation=''):
     elif (business or native_status).get('cleanup')==0 and dispatch.get('cleanup_verified'):
         suffix=('执行通道已清理；这不代表功能已成功。','The execution channel was cleaned up; this does not confirm game success.')
     else:suffix=('','')
-    index=1 if language=='en' else 0
+    index=0 if language=='zh' else 1
     return dict(category=category,operation=operation,reason=reason[index],
                 reason_confirmed=confirmed,recovery=suffix[index],business_error=code)
 
@@ -587,7 +727,7 @@ def format_error(exc, language='zh', *, operation='', diagnosis=None):
     if diagnosis['recovery']:lines.append(diagnosis['recovery'])
     path=next((entry.diagnostic_log_path for entry in _chain(exc) if getattr(entry,'diagnostic_log_path',None)),None)
     if path:
-        lines.append(('Diagnostic log: ' if language=='en' else '诊断日志：')+str(path))
+        lines.append(ui_text_choice(language,'诊断日志：','Diagnostic log: ')+str(path))
     elif getattr(exc,'log_write_error',None):
-        lines.append('The diagnostic log could not be saved.' if language=='en' else '诊断日志未能保存，请检查日志目录。')
+        lines.append(ui_text_choice(language,'诊断日志未能保存，请检查日志目录。','The diagnostic log could not be saved.'))
     return '\n\n'.join(lines)

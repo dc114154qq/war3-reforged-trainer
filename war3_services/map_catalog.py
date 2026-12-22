@@ -153,7 +153,7 @@ def scan_map_catalog(source,*,progress=None,cancel=None):
                     if key not in wts:
                         if key not in missing:
                             diagnostic=dict(scope=scope,file=prefix+'.wts',code='text_missing',stringId=key,
-                                message='文字编号 '+key+' 没有有效内容；已保留原编号。',usedBy=[])
+                                message=f'文字编号 {key} 没有有效内容；已保留原编号。',usedBy=[])
                             missing[key]=diagnostic;text_issues.append(diagnostic)
                         if used_by not in missing[key]['usedBy']:missing[key]['usedBy'].append(used_by)
             return resolve_string(value,wts)

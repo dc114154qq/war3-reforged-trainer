@@ -12,7 +12,7 @@ import s from './ElephantPage.module.css'
 /** Values shown until the backend reports its own (2.1.22 defaults). */
 const DEFAULTS: Record<string, string> = {
   hero_level: '1', unit_scale: '1.0', unit_rawcode: '', item_rawcode: 'ckng', ability_rawcode: 'AOsh', ability_level: '1',
-  tech_rawcode: '', tech_level: '1', xp_rate: '1.0',
+  tech_rawcode: '', tech_level: '1', xp_rate: '1.0', unit_model: '',
 }
 
 type Run = (action: string, label: string, params?: Record<string, unknown>) => void
@@ -113,6 +113,10 @@ export default function ElephantPage() {
         </Group>
 
         <Group title={t('召唤与物品')}>
+          <div className={s.params}>
+            <Param name="unit_model" label={t('单位模型 ID')} value={p('unit_model')} kind="unit" placeholder="Hpal" />
+            <Tile compact icon="summon" label={t('更换单位模型')} pending={!!pending.unit_model} disabled={!connected || !p('unit_model').trim()} onPress={() => act('unit_model', '更换单位模型', { rawcode: p('unit_model') })} />
+          </div>
           <div className={s.params}>
             <Param name="unit_rawcode" label={t('单位 ID')} value={p('unit_rawcode')} kind="unit" placeholder="hfoo" />
             <Tile compact icon="summon" label={t('生成单位')} pending={!!pending.create_unit} disabled={!connected} onPress={() => act('create_unit', '生成单位', { rawcode: p('unit_rawcode'), to_self: false })} />

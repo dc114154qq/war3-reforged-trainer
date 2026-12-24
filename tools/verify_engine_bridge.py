@@ -95,7 +95,7 @@ def main() -> None:
     marker(b"ability_field_batch_abi", (0x24268021, 216, 7688))
     if b'BridgeAbilityDefinitionQuery' in exports:
         marker(b'ability_definition_abi', (0x242680a1, 216, 1056))
-    marker(b"unit_field_abi", (0x24268082, 216, 7368))
+    marker(b"unit_field_abi", (0x24268084, 216, 7368))
     marker(b"unit_field_hero_int_abi", (0x24268090, 216, 7368))
     marker(b"item_batch_abi", (0x2426806f, 216, 63432))
     marker(b"item_ability_abi", (0x24268070, 216, 58632))

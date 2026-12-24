@@ -293,6 +293,7 @@ def run_gui(initial_pid: int | None=None, initial_hotkeys_enabled: bool=False, *
     view.bind('elephant_unit_scale', elephant_unit_scale)
     elephant_unit_rawcode = tk.StringVar(value='')
     view.bind('elephant_unit_rawcode', elephant_unit_rawcode)
+    view.bind('elephant_unit_model', tk.StringVar(value=''))
     elephant_item_rawcode = tk.StringVar(value='ckng')
     view.bind('elephant_item_rawcode', elephant_item_rawcode)
     artifact_plan_settings = services.artifact_settings()

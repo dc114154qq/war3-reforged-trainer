@@ -220,6 +220,7 @@ const HOTKEY_SPECS: [string, string][] = [
   ['hero_level', 'Ctrl+Q  英雄等级'],
   ['instant_move', 'Ctrl+X  瞬间移动'],
   ['kill_unit', 'Ctrl+Shift+K  秒杀选中单位'],
+  ['unit_model', 'Ctrl+Shift+M  更换单位模型'],
   ['explode_unit', 'Ctrl+W  瞬间爆炸目标单位'],
   ['reveal_map', 'Home  开图'],
   ['hide_map', 'End  关图'],
@@ -287,6 +288,7 @@ const HOTKEY_SPECS: [string, string][] = [
   ['stat_magic_resistance_percent', 'Ctrl+Alt+5  魔法抗性%']
 ]
 const PARAMS: Record<string, [string, string]> = {
+  unit_model: ['单位模型 ID', ''],
   hero_level: ['等级', '10'], unit_scale: ['缩放', '1.0'], item_charges: ['数量', '99'], add_ability: ['技能ID', 'AOsh'], add_resources: ['增量', '10000'],
   mass_clone: ['数量', '5'], ability_level: ['等级', '3'], remove_ability: ['技能ID', 'AOsh'], reinforcements: ['单位ID', 'hfoo'], preset_item: ['物品ID', 'ckng'],
   preset_tech: ['科技ID', 'Rhme'], hero_attributes: ['属性值', '100'], skill_points: ['点数', '5'], xp_rate: ['倍率', '2.0'], reset_ability: ['技能ID', 'AHbz'],
@@ -295,6 +297,8 @@ const PARAMS: Record<string, [string, string]> = {
 const DANGEROUS = new Set(['kill_unit', 'explode_unit', 'drop_inventory', 'kill_owner_units', 'end_game', 'remove_all_abilities', 'instant_victory'])
 const COMBAT = new Set(['instant_move', 'kill_unit', 'explode_unit', 'clone_unit', 'clone_to_self', 'take_control', 'mass_clone', 'kill_owner_units'])
 const WORLD = new Set(['reveal_map', 'hide_map', 'toggle_game_pause', 'end_game', 'rapid_build', 'instant_victory', 'game_speed', 'add_resources'])
+DANGEROUS.add('unit_model')
+COMBAT.add('unit_model')
 const hotkeys: HotkeyItem[] = HOTKEY_SPECS.map(([name, spec], i) => {
   const [key, ...rest] = spec.split(/\s+/)
   const param = name.startsWith('stat_') ? ['参数值', String(10 + i)] : PARAMS[name]
@@ -651,6 +655,15 @@ const handlers: Record<string, (...args: any[]) => unknown> = {
   },
 
   get_all_hotkeys: () => hotkeys.map(h => ({ ...h })),
+  set_hotkey_capture: () => ({ success: true }),
+  set_hotkey_binding(name: string, key: string) {
+    hotkeys.find(h => h.name === name)!.key = key
+    return { success: true, hotkeys: hotkeys.map(h => ({ ...h })) }
+  },
+  restore_default_hotkeys() {
+    hotkeys.forEach((h, index) => { h.key = HOTKEY_SPECS[index][1].split(' ')[0]; h.enabled = !h.isDangerous })
+    return { success: true, hotkeys: hotkeys.map(h => ({ ...h })) }
+  },
   set_hotkey_check(name: string, enabled: boolean) { hotkeys.find(h => h.name === name)!.enabled = enabled; return { success: true, name, enabled } },
   set_all_hotkeys_checks(enabled: boolean) { hotkeys.forEach(h => { h.enabled = enabled }); return { success: true, enabled, hotkeys: hotkeys.map(h => ({ ...h })) } },
   set_hotkey_parameter(paramKey: string, value: string) {

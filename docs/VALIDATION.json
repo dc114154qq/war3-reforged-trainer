@@ -1,50 +1,16 @@
 {
-  "version": "2.2.11",
-  "exe_sha256": "5899b79f1ce2f4d2d3f3742c21bce985b38268e2d7d412c64c9fe505d6daf727",
-  "production_inputs": 543,
-  "packaged_modules": 205,
+  "version": "2.2.12",
+  "exe_sha256": "02600df5942d639fe2bab7d7ea57bb1160765920a7e73096a49b38b2fa70b06a",
+  "production_inputs": 610,
+  "packaged_modules": 206,
   "native_dlls_sha256": {
-    "tools\\war3_bridge_24268.dll": "03C1B40ABA21887649A370953B5AAC1D9ACCB398E105B334210662BAB89829CE",
+    "tools\\war3_bridge_24268.dll": "3033D63EC556E7C80D08A0C05EC25CCFC47347171AA965E1FC15A691B651E917",
     "tools\\war3_mpq.dll": "6CD644F3C091C2FFF6430CBF612DBBF6657D8508941FBA2E925CAADFA7A04DA6",
     "tools\\war3_speed_clock.dll": "91FB4F87344EBA12EB21759EF426437601EFB93C256F6F82ADB22B92BCC2685E",
     "tools\\war3_talent_icon_display.dll": "54C0EDD2D639EB4AFD203D5A4222F13814A3ABD27BD694AACBA52545586DE386"
   },
-  "regression_tests": 1161,
-  "simulated_ui_calls": [
-    [
-      "set_resource",
-      "gold",
-      "88888"
-    ],
-    [
-      "set_resource",
-      "gold",
-      "34567"
-    ],
-    [
-      "set_resource",
-      "gold",
-      "45678"
-    ],
-    [
-      "write_unit_field",
-      "armor",
-      "-3.25"
-    ],
-    [
-      "write_unit_field",
-      "armor",
-      "11"
-    ],
-    [
-      "extension_equipment_action",
-      "repair_state",
-      {
-        "row_iid": "",
-        "bag_row_iid": ""
-      }
-    ]
-  ],
+  "regression_tests": 1178,
+  "hotkey_controls": 70,
   "catalog_ui": {
     "item": [
       {
@@ -86,5 +52,16 @@
   "normal_safe_and_restricted_file_ui_verified": true,
   "offline_definition_job_verified": true,
   "selected_unit_hotkey_default_off_verified": true,
-  "live_gameplay_tested": false
+  "game_texts_export_apply_restore": true,
+  "live_gameplay_tested": true,
+  "live_build": "3.0.1.24371",
+  "live_checks": [
+    "hero and footman skin readback and restore",
+    "acquisition and first range single and batch",
+    "Peon secondary speed single and batch via local player group"
+  ],
+  "secondary_range_24371": "read only",
+  "projectile_speed": "read only",
+  "dual_weapon_primary_range_restored": true,
+  "campaign_transition_tested": false
 }

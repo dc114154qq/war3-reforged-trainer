@@ -1,8 +1,8 @@
 """Identity-bound native unit fields and the shared weapon-range route."""
 from dataclasses import replace
 import math
-from war3_game_session import session_scope
-from war3_unit_field_protocol import value_bits
+from war3_game_session import selection_read_scope, session_scope
+from war3_unit_field_protocol import decoded_value, value_bits
 from war3_unit_fields import UNIT_FIELDS
 
 KINDS={'boolean':0,'integer':1,'real':2}
@@ -11,16 +11,61 @@ RANGE_FIELDS=((int.from_bytes(b'ua1r','big'),2,1,0),(int.from_bytes(b'ua1r','big
 ATTACK_TYPE_ID=int.from_bytes(b'ua1t','big')
 ATTACK_TYPE_NOTE='攻击类型：0=法术，1=普通，2=穿刺，3=攻城，4=魔法，5=混乱，6=英雄；只修改对应武器，写后按游戏接口读回'
 WEAPON_FIELDS={
+    'attack1_acquire_range':(int.from_bytes(b'uacq','big'),2,0,0),
     'attack1_range':RANGE_FIELDS[0],'attack2_range':RANGE_FIELDS[1],
     'attack1_type':(ATTACK_TYPE_ID,1,1,0),'attack2_type':(ATTACK_TYPE_ID,1,2,0),
+    'attack1_projectile_speed':(int.from_bytes(b'ua1z','big'),2,1,0),
+    'attack2_projectile_speed':(int.from_bytes(b'ua1z','big'),2,2,0),
 }
+SECOND_ENABLED=(int.from_bytes(b'uaen','big'),0,2,0)
+SECOND_RANGE=(int.from_bytes(b'ua2r','big'),2,2,0)
+SPEED_KEYS={'attack2_interval','attack2_true_speed','attack2_speed_factor','attack2_effective_interval'}
+
+def secondary_fields(host,candidate,attack,requested):
+    from war3_contracts import UnitMemoryField
+    keys={'attack2_range','attack2_type','attack2_projectile_speed'} | SPEED_KEYS
+    if requested is not None and not keys.intersection(requested):
+        return []
+    source,native=host._stat_target_24268(candidate)
+    engine=host._engine_instance_24268()
+    grouped=getattr(host,'_grouped_unit_row',None)
+    if grouped:
+        row=grouped((SECOND_ENABLED,),native)
+    else:
+        row,=engine.unit_fields((SECOND_ENABLED,),target_unit=native,rawcode=source.unit_type_id)['rows']
+    enabled,=row['fields']
+    if (row['unit'],row['rawcode'])!=(native,source.unit_type_id) or (enabled['field_id'],enabled['kind'],enabled['weapon'])!=SECOND_ENABLED[:3]:
+        raise RuntimeError('第二武器启用状态与读取目标不一致')
+    if not enabled['value']:
+        return []
+    identity=(native,source.unit_type_id)
+    fields=[]
+    for key,label,kind in [('attack2_range','攻击2射程','f32'),('attack2_type','攻击2种类','i32'),
+                           ('attack2_projectile_speed','攻击2投射物速度','f32')]:
+        if requested is None or key in requested:
+            fields.append(UnitMemoryField(key,label,kind,0,0,'攻击'))
+    if requested is not None and not SPEED_KEYS.intersection(requested):
+        return fields
+    try:
+        speed=host.attack_speed_24268(candidate,attack,0.0,1)
+    except (RuntimeError,ValueError,OSError):
+        return fields
+    if speed['weapon']!=1 or speed['rawcode']!=source.unit_type_id:
+        raise RuntimeError('攻击2目标已变化，请重新读取')
+    for key,label,attr in [('attack2_interval','攻击2基础间隔/冷却','base_cooldown'),
+                           ('attack2_speed_factor','攻击2当前攻速倍率','speed_factor'),
+                           ('attack2_effective_interval','攻击2当前引擎实际攻击间隔(秒)','after_effective_interval'),
+                           ('attack2_true_speed','攻击2当前引擎实际攻速(次/秒)','after_true_aps')]:
+        fields.append(UnitMemoryField(key,label,'f32',speed[attr],attack,'攻击',
+            native_write=key=='attack2_true_speed',native_component_identity=identity))
+    return fields
 
 def attack_type_value(value):
     bits=value_bits(1,value)
     if not 0<=bits<=6:raise ValueError(ATTACK_TYPE_NOTE)
     return bits
 
-def decode_weapon_fields(row,keys):
+def decode_weapon_fields(row,keys,partial=False):
     fields=row.get('fields',())
     if len(fields)!=len(keys):raise RuntimeError('原生武器字段数量不一致')
     values={}
@@ -28,8 +73,12 @@ def decode_weapon_fields(row,keys):
         if (field.get('field_id'),field.get('kind'),field.get('weapon'))!=WEAPON_FIELDS[key][:3]:
             raise RuntimeError('原生武器字段身份不一致')
         value=field['value']
-        if key.endswith('_type'):attack_type_value(value)
-        elif not math.isfinite(value):raise RuntimeError('原生武器射程无效')
+        try:
+            if key.endswith('_type'):attack_type_value(value)
+            elif not math.isfinite(value) or value<0:raise ValueError('原生武器射程无效')
+        except ValueError:
+            if partial:continue
+            raise
         values[key]=value
     return values
 
@@ -53,13 +102,33 @@ def replace_weapon_fields(host,candidate,fields):
             rows=result.get('rows',())
             if len(rows)!=1 or (rows[0]['unit'],rows[0]['rawcode'])!=(native,candidate.unit_type_id):
                 raise RuntimeError('原生武器字段目标身份不一致')
-            replacements=decode_weapon_fields(rows[0],keys)
-        return [replace(f,value=replacements[f.key],address=0,write_address=0,write_type='',extra_writes=(),native_write=f.key!='attack2_range',
-                        native_component_identity=(native,int(candidate.unit_type_id)),
-                        note=(ATTACK_TYPE_NOTE if f.key.endswith('_type') else '游戏原生武器射程；写入后直接读回，不使用旧组件偏移' if f.key=='attack1_range' else '第二武器射程可读取；游戏现有原生接口无法可靠写入')) if f.key in WEAPON_FIELDS else f for f in fields]
+            replacements=decode_weapon_fields(rows[0],keys,partial=True)
+        updated=[]
+        for field in fields:
+            if field.key not in WEAPON_FIELDS:
+                updated.append(field)
+                continue
+            if field.key not in replacements:
+                updated.append(replace(field,value='不可用',value_type='text',address=0,write_address=0,
+                    write_type='',extra_writes=(),native_write=False,note='游戏未返回有效的武器字段'))
+                continue
+            writable=True
+            note=ATTACK_TYPE_NOTE if field.key.endswith('_type') else '游戏原生武器射程，写入后读回确认'
+            if field.key=='attack1_acquire_range':
+                note='单位自动寻找目标的距离，两把武器共用'
+            if field.key.endswith('_projectile_speed'):
+                writable=False
+                note='投射物速度由游戏提供，当前只读'
+            if field.key=='attack2_range':
+                writable=secondary_range_available(host,native,candidate.unit_type_id,replacements[field.key])
+                if not writable:
+                    note='当前游戏未确认独立的第二武器射程字段，只读显示'
+            updated.append(replace(field,value=replacements[field.key],address=0,write_address=0,write_type='',
+                extra_writes=(),native_write=writable,native_component_identity=(native,int(candidate.unit_type_id)),note=note))
+        return updated
     except Exception as exc:
         # Old offsets are not a fallback for a failed authoritative query.
-        return [replace(f,address=0,write_address=0,write_type='',extra_writes=(),native_write=False,
+        return [replace(f,value='不可用',value_type='text',address=0,write_address=0,write_type='',extra_writes=(),native_write=False,
                         note='原生武器字段读取失败，未开放写入：'+str(exc))
                 if f.key in WEAPON_FIELDS else f for f in fields]
 
@@ -89,15 +158,38 @@ def set_weapon_range(host,candidate,field,value):
     native,expected=field.native_component_identity
     candidate,actual_native=host._stat_target_24268(candidate)
     if native!=actual_native or expected!=candidate.unit_type_id:raise RuntimeError('武器范围目标已变化，请重新读取')
-    weapon=1 if field.key=='attack1_range' else 2
+    weapon=WEAPON_FIELDS[field.key][2]
     engine=host._engine_instance_24268()
     result=write_range_verified(engine,native,expected,weapon,bits)
     return replace(field,value=result)
 
+def secondary_range_available(host,native,rawcode,value):
+    if not value or value<0:return False
+    try:
+        grouped=getattr(host,'_grouped_unit_row',None)
+        if grouped:
+            row=grouped((SECOND_RANGE,),native)
+        else:
+            row,=host._engine_instance_24268().unit_fields((SECOND_RANGE,),target_unit=native,rawcode=rawcode)['rows']
+        field,=row['fields']
+        return ((row['unit'],row['rawcode'])==(native,rawcode) and
+                (field['field_id'],field['kind'],field['weapon'])==SECOND_RANGE[:3] and field['value']==value)
+    except (RuntimeError,ValueError,OSError):
+        return False
+
 def write_range_verified(engine,native,rawcode,weapon,bits):
-    if weapon!=1:raise ValueError('当前原生接口不支持可靠修改第二武器射程')
-    result=engine.unit_fields(((0x75613172,2,weapon,bits),),1,native,rawcode)
-    return result['rows'][0]['fields'][0]['value']
+    target=decoded_value(2,bits)
+    if weapon not in (0,1,2) or not 0<=target<=1000000:
+        raise ValueError('攻击范围必须在 0 到 1000000 之间')
+    key='attack1_acquire_range' if weapon==0 else f'attack{weapon}_range'
+    descriptor=WEAPON_FIELDS[key]
+    result=engine.unit_fields(((*descriptor[:3],bits),),1,native,rawcode)
+    row,=result['rows']
+    if (row['unit'],row['rawcode'])!=(native,rawcode):
+        raise RuntimeError('武器范围目标已变化，请重新读取')
+    value=decode_weapon_fields(row,(key,))[key]
+    if value!=target:raise RuntimeError('射程写入读回与目标不一致')
+    return value
 
 
 
@@ -122,7 +214,7 @@ class UnitFieldsService:
 
     def read(self):
         engine=self.host._engine_instance_24268();session=engine.session
-        with session.lock,session_scope(session):
+        with selection_read_scope(self.host, session):
             candidate,_=self.host._direct_selected_context()
             refs=self.host._capture_unit_refs_24268((candidate,))
             native,ref=engine.bind_unit_refs(refs,strict_selection=False)[0]
@@ -139,6 +231,10 @@ class UnitFieldsService:
                     if isinstance(actual,float) and not math.isfinite(actual):
                         row.update(value=None,writable=False,note='游戏返回非有限实数，未开放写入')
                     else:row['value']=actual
+            secondary=next(row for row in rows if row['key']=='ua1r:2')
+            if secondary_range_available(self.host,native.value,ref.rawcode,secondary['value']):
+                secondary.update(writable=True,note='写入后同时核对两把武器的射程')
+            self.secondary_writable=secondary['writable']
             if intelligence:
                 result=engine.unit_field_hero_int(tuple((int.from_bytes(r['code'].encode(),'big'),1,0,0) for r in intelligence),
                                                   target_unit=native.value,rawcode=ref.rawcode)
@@ -162,7 +258,8 @@ class UnitFieldsService:
     def write(self,key,value):
         if not hasattr(self,'snapshot'):raise ValueError('请先读取单位字段')
         row=next((r for r in catalogue() if r['key']==key),None)
-        if not row or not row['writable']:raise ValueError('此字段没有经过验证的写入接口')
+        if not row or not (row['writable'] or (key=='ua1r:2' and getattr(self,'secondary_writable',False))):
+            raise ValueError('此字段没有经过验证的写入接口')
         bits=attack_type_value(value) if row['code']=='ua1t' else value_bits(KINDS[row['kind']],value)
         session,ref,native=self.snapshot;engine=self.host._engine_instance_24268()
         with session.lock,session_scope(session):
@@ -181,7 +278,7 @@ class UnitFieldsService:
                 if len(values)!=1 or (values[0]['field_id'],values[0]['kind'],values[0]['weapon'])!=(int.from_bytes(row['code'].encode(),'big'),1,0) or values[0]['value']!=bits:
                     raise RuntimeError('智力字段写入后读回与目标不符')
                 actual=values[0]['value']
-            elif row['code']=='ua1r':actual=write_range_verified(engine,native,ref.rawcode,row['weapon'],bits)
+            elif row['code'] in ('ua1r','uacq'):actual=write_range_verified(engine,native,ref.rawcode,row['weapon'],bits)
             elif row['code']=='ua1t':actual=write_attack_type_verified(engine,native,ref.rawcode,row['weapon'],bits)
             else:
                 result=engine.unit_fields(((int.from_bytes(row['code'].encode(),'big'),KINDS[row['kind']],row['weapon'],bits),),1,native,ref.rawcode)

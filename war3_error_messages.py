@@ -35,6 +35,7 @@ _OPERATION_GROUPS = (
     (('desktop_initialize', 'desktop_startup'), '启动修改器', 'Start trainer'),
     (('set_hotkeys_enabled', 'initialize_hotkeys', 'set_hotkey_check', 'set_all_hotkeys_checks'), '设置全局快捷键', 'Set global hotkeys'),
     (('trigger_hotkey',), '执行全局快捷键', 'Run global hotkey'),
+    (('set_hotkey_capture', 'set_hotkey_binding', 'restore_default_hotkeys'), '设置全局快捷键', 'Set global hotkeys'),
     (('refresh_resources', 'set_resource', 'add_resource', 'add_resource_lock'), '处理玩家资源', 'Process player resources'),
     (('gold_mines', 'gold_mine'), '处理金矿', 'Process gold mines'),
     (('read_selected_unit', 'read_all_selected_units', 'read_selection_candidate', 'read_native_selection', 'refresh_unit_candidates', 'selection', 'unit_bindings'), '读取选中单位', 'Read selected units'),
@@ -77,7 +78,7 @@ _OPERATION_GROUPS = (
     (('world', 'game_speed', 'camera', 'map_bounds', 'map_flags', 'terrain'), '处理地图或游戏状态', 'Process map or game state'),
     (('choose_definition_file', 'choose_definition_files', 'choose_definition_folder'), '打开文件选择窗口', 'Open file picker'),
     (('set_ui_language', 'save_map_script_options', 'set_hotkey_parameter', 'set_elephant_parameter'), '保存修改器设置', 'Save trainer settings'),
-    (('search_3_equipment', 'search_id_catalog', 'search_3_hero_skills'), '检索典籍数据', 'Search reference data'),
+    (('search_3_equipment', 'search_id_catalog', 'search_3_hero_skills', 'game_texts'), '检索典籍数据', 'Search reference data'),
 )
 _OPERATIONS = {key: (zh, en) for keys, zh, en in _OPERATION_GROUPS for key in keys}
 _GENERIC_MESSAGES = frozenset((

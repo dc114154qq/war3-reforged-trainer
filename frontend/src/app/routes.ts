@@ -5,7 +5,7 @@ export type PageId =
   | 'resources' | 'unit' | 'batch' | 'locks'
   | 'unit_fields' | 'ability_fields' | 'item_fields' | 'extensions'
   | 'elephant' | 'hotkeys'
-  | 'catalogs' | 'map_catalog' | 'equipment3' | 'hero_skills'
+  | 'catalogs' | 'map_catalog' | 'equipment3' | 'hero_skills' | 'game_texts'
   | 'map_scripts' | 'archive'
 
 export type ChapterId = 'battle' | 'fields' | 'extensions' | 'elephant' | 'codex' | 'huolong' | 'archive'
@@ -54,6 +54,7 @@ export const CHAPTERS: Chapter[] = [
       { id: 'map_catalog', label: '自定义地图数据' },
       { id: 'equipment3', label: '3.0 装备' },
       { id: 'hero_skills', label: '3.0 英雄技能' },
+      { id: 'game_texts', label: '提取游戏资料' },
     ],
   },
   {

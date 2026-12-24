@@ -31,6 +31,22 @@ def session_scope(session):
         _ACTIVE_SESSION.reset(token)
 
 
+@contextmanager
+def selection_read_scope(host, session):
+    # Direct desktop services can be the first operation after connecting.
+    # Bind the process before session_scope starts checking subsequent opens.
+    with session.lock:
+        if getattr(session, 'identity', None) is None and isinstance(session, GameSession):
+            if host.pid != session.pid or host._game_session is not session:
+                raise SessionError('游戏会话已变化，请重新连接')
+            with host._process_memory() as memory:
+                registry, context, _ = session.prepare(memory)
+            host._classic_object_registry = registry
+            host._classic_thread_context = context
+        with session_scope(session):
+            yield
+
+
 def verify_opened_process(memory):
     session = _ACTIVE_SESSION.get()
     if session is None:

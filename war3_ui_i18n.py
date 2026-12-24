@@ -1907,6 +1907,33 @@ _EN_TRANSLATIONS.update({
 
 _EN_TRANSLATIONS.update({
     '单位类型代码': 'Unit type ID',
+    '单位模型 ID': 'Unit model ID',
+    '请输入有效的快捷键组合': 'Enter a valid key combination.',
+    '快捷键重复：': 'Duplicate hotkey: ',
+    'Windows 无法注册这个组合键，请换一个按键。': 'Windows could not register this shortcut. Choose a different combination.',
+    '攻速写入目标与读回不一致': 'Attack speed was read back from a different target.',
+    '模型代码请单独读写': 'Read or change the model ID separately.',
+    '第二武器启用状态与读取目标不一致': 'The attack 2 status belongs to a different target.',
+    '攻击2目标已变化，请重新读取': 'The attack 2 target changed. Read again.',
+    '射程写入读回与目标不一致': 'The range read back differs from the requested value.',
+    '模型读回目标已变化，请重新读取': 'The model target changed. Read again.',
+    '写入后同时核对两把武器的射程': 'Both weapon ranges are checked after each change.',
+    '游戏未返回有效的武器字段': 'The game returned an invalid weapon field.',
+    '批量字段读回的选择与单位身份不一致': 'The selected units changed during the batch read.',
+    '主动攻击范围（索敌距离）': 'Target acquisition range',
+    '攻击1射程': 'Attack 1 range',
+    '游戏会话已变化，请重新连接': 'The game session changed. Reconnect to the game.',
+    '投射物速度由游戏提供，当前只读': 'Projectile speed reported by the game is read-only.',
+    '攻击2射程': 'Attack 2 range',
+    '单位自动寻找目标的距离，两把武器共用': 'Both weapons share the distance at which the unit automatically finds targets.',
+    '当前游戏未确认独立的第二武器射程字段，只读显示': 'Attack 2 range is read-only because the game did not return an independent range field.',
+    '输入四位单位或英雄 ID，仅更换外观。战役重新创建英雄后可能需要再次应用。': 'Enter a four-character unit or hero ID to change appearance only. Reapply if a campaign recreates the hero.',
+    '请输入四位单位或英雄 ID，注意大小写': 'Enter a case-sensitive four-character unit or hero ID.',
+    '模型代码读回不一致，请确认当前地图有这个单位': 'The model ID did not match. Check that the unit exists in this map.',
+    '已更换单位模型 ': 'Unit model changed to ',
+    '更换单位模型': 'Change unit model',
+    '输入四位单位或英雄 ID，仅更换外观。战役重新创建英雄后可能需要再次应用。': 'Enter a four-character unit or hero ID to change appearance only. Reapply if a campaign recreates the hero.',
+    '请输入四位单位或英雄 ID，注意大小写': 'Enter a case-sensitive four-character unit or hero ID',
     '区分大小写的 4 位单位代码，并非中文名称；填写当前地图中存在的代码。只改单个选中单位；不会立即更换模型，变身结束后的效果取决于技能和地图。':
         'A case-sensitive four-character type ID, not a display name. Use an ID defined in the current map. Select one unit. Editing the ID does not immediately change its model; the result after morphing depends on the ability and map.',
     '单位类型代码请单独写入，其他字段请重新读取后再修改':
@@ -2467,6 +2494,7 @@ _EN_TRANSLATIONS.update({
 # Exception messages built with an f-string: the Chinese text with its fields numbered
 # in order of appearance, and the English text using the same numbers.
 _EN_ERROR_TEMPLATES = {
+    '快捷键重复：{0}（{1} / {2}）': 'Duplicate hotkey: {0} ({1} / {2})',
     '内部智力写入函数地址不可执行：0x{0}': 'The internal intelligence write function address is not executable: 0x{0}',
     '内部智力读取函数地址不可执行：0x{0}': 'The internal intelligence read function address is not executable: 0x{0}',
     'UnitAddAbility 内部调用数量异常：{0}，不能安全创建技能': 'UnitAddAbility has an invalid internal call count: {0}; the ability cannot be created safely',

@@ -23,6 +23,11 @@ PATTERNS = {
     'upgrade': ('*UpgradeStrings.txt', 'UpgradeSkinStrings.txt'),
 }
 WORDS = {
+    'zh': dict(level='等级 {0}：', max_level='最高等级：', current_level='当前等级', yes='是', no='否',
+               unit='单位基础数据：', ability='技能基础效果：\n', separator='；', colon='：',
+               hp='生命值', mana='魔法值', armor='护甲', speed='移动速度', range='攻击距离',
+               damage='攻击力', cost='魔法消耗', cool='冷却时间（秒）', dur='持续时间（秒）',
+               herodur='英雄持续时间（秒）', rng='施法距离', area='作用范围'),
     'en': dict(level='Level {0}: ', max_level='Maximum level: ', current_level='current level', yes='Yes', no='No',
                unit='Base unit data: ', ability='Base ability effect data:\n', separator='; ', colon=': ',
                hp='Hit points', mana='Mana', armor='Armor', speed='Movement speed', range='Attack range',

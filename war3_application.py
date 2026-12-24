@@ -17,6 +17,42 @@ from war3_id_catalog import CATALOG_COUNTS,search_id_entries
 from war3_field_labels import (ability_field_name, ability_field_search_text,
                               item_field_name, item_field_search_text)
 from war3_ui_preferences import ELEPHANT_INPUTS, UiPreferenceStore
+from war3_backend import MOD_CONTROL, MOD_ALT, MOD_SHIFT
+
+HOTKEY_MODIFIERS = {'Ctrl': MOD_CONTROL, 'Alt': MOD_ALT, 'Shift': MOD_SHIFT}
+HOTKEY_KEYS = {
+    **{char: ord(char) for char in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'},
+    **{f'F{index}': 0x6F + index for index in range(1, 25)},
+    **{f'Num{index}': 0x60 + index for index in range(10)},
+    'Space': 0x20, 'PageUp': 0x21, 'PageDown': 0x22, 'End': 0x23, 'Home': 0x24,
+    'Left': 0x25, 'Up': 0x26, 'Right': 0x27, 'Down': 0x28, 'Insert': 0x2D, 'Delete': 0x2E,
+    'Backspace': 0x08, 'Tab': 0x09, 'Enter': 0x0D, 'Pause': 0x13, 'CapsLock': 0x14,
+    'NumMul': 0x6A, 'NumAdd': 0x6B, 'NumSub': 0x6D, 'NumDot': 0x6E, 'NumDiv': 0x6F,
+    'Semicolon': 0xBA, 'Equal': 0xBB, 'Comma': 0xBC, 'Minus': 0xBD, 'Period': 0xBE,
+    'Slash': 0xBF, 'Backquote': 0xC0, 'BracketLeft': 0xDB, 'Backslash': 0xDC,
+    'BracketRight': 0xDD, 'Quote': 0xDE,
+}
+
+
+def configured_hotkeys(bindings):
+    result = {}
+    assigned = {}
+    for spec in ELEPHANT_HOTKEY_SPECS:
+        default, label = spec.label.split(None, 1)
+        key = bindings.get(spec.name, default)
+        if not isinstance(key, str):
+            raise ValueError('请输入有效的快捷键组合')
+        *modifiers, main = key.split('+')
+        if main not in HOTKEY_KEYS or modifiers != [name for name in HOTKEY_MODIFIERS if name in modifiers]:
+            raise ValueError('请输入有效的快捷键组合')
+        if key in assigned:
+            raise ValueError(f'快捷键重复：{key}（{assigned[key]} / {label}）')
+        assigned[key] = label
+        if key != default:
+            spec = replace(spec, label=f'{key}  {label}', virtual_key=HOTKEY_KEYS[main],
+                           modifiers=sum(HOTKEY_MODIFIERS[name] for name in modifiers), poll_on_conflict=False)
+        result[spec.name] = spec
+    return result
 
 class TrainerApplication:
     required_ports = frozenset((
@@ -32,7 +68,7 @@ class TrainerApplication:
         'elephant_preset_tech_rawcode', 'elephant_reinforcement_rawcode',
         'elephant_reset_ability_rawcode', 'elephant_resource_amount', 'elephant_skill_points',
         'elephant_stat_values', 'elephant_tech_level', 'elephant_tech_rawcode',
-        'elephant_unit_rawcode', 'elephant_unit_scale', 'elephant_xp_rate',
+        'elephant_unit_rawcode', 'elephant_unit_scale', 'elephant_xp_rate', 'elephant_unit_model',
         'extension_backpack_choice', 'extension_bag_tree', 'extension_equipment_tree',
         'extension_item_charges', 'extension_item_rawcode', 'extension_loadout_box',
         'extension_loadout_choice', 'extension_loadout_name', 'extension_status',
@@ -53,8 +89,14 @@ class TrainerApplication:
     def __init__(self,view: ViewPort):
         self.view=view
         self.preferences = UiPreferenceStore()
+        self.recording_hotkey = False
 
     def restore_hotkey_preferences(self, preferences, *, force_enabled=False) -> None:
+        try:
+            specs = configured_hotkeys(preferences.get('hotkey_bindings', {}))
+        except ValueError:
+            specs = configured_hotkeys({})
+        self.view.value('hotkey_specs_by_name').update(specs)
         self.view.value('elephant_hotkeys_enabled').set(force_enabled or preferences.get('hotkeys_enabled', False))
         checks = self.view.value('elephant_hotkey_checks')
         for name, enabled in preferences.get('hotkey_checks', {}).items():
@@ -1036,6 +1078,13 @@ class TrainerApplication:
             return f'已将 {changed} 个单位的大小设置为 {scale:g}'
         results = self.elephant_batch(lambda: trainer.set_selected_unit_scale(scale), '设置单位大小')
         return f'已将 {len(results)} 个单位的大小设置为 {scale:g}{self.elephant_batch_suffix()}'
+
+    def elephant_change_model(self) -> str:
+        code = self.view.value('elephant_unit_model').get().strip()
+        if not code:
+            raise ValueError('请输入四位单位或英雄 ID，注意大小写')
+        written = self.elephant_trainer().write_selected_unit_field('unit_model', code)
+        return f'已更换单位模型 {written.value_text()}'
 
     def elephant_create_unit(self, copy_selected: bool, preserve_owner: bool=False) -> str:
         rawcode: int | str | None
@@ -2218,25 +2267,34 @@ class TrainerApplication:
         self.call_async(callback, f'elephant:hotkey:{name}', busy_text=f'正在执行 {spec.label}...')
 
     def on_global_hotkey(self, name: str) -> None:
+        if self.recording_hotkey:
+            return
         def dispatch() -> None:
             check = self.view.value('elephant_hotkey_checks').get(name)
-            if self.view.value('elephant_hotkeys_enabled').get() and check is not None and check.get():
+            if not self.recording_hotkey and self.view.value('elephant_hotkeys_enabled').get() and check is not None and check.get():
                 self.trigger_elephant_hotkey(name)
         try:
             self.view.value('root').after(0, dispatch)
         except RuntimeError:
             pass
 
-    def refresh_elephant_hotkeys(self) -> None:
+    def refresh_elephant_hotkeys(self, *, changed_name=None) -> None:
+        if self.recording_hotkey:
+            self.view.value('hotkey_manager').stop()
+            return
         if not self.view.value('elephant_hotkeys_enabled').get():
             self.view.value('hotkey_manager').stop()
             self.view.value('elephant_hotkey_status').set('快捷键未启用')
             return
-        enabled_specs = tuple((spec for spec in ELEPHANT_HOTKEY_SPECS if spec.name in self.view.value('hotkey_callbacks') and self.view.value('elephant_hotkey_checks')[spec.name].get()))
+        specs = self.view.value('hotkey_specs_by_name')
+        enabled_specs = tuple(spec for name, spec in specs.items() if name in self.view.value('hotkey_callbacks')
+                              and self.view.value('elephant_hotkey_checks')[name].get())
         errors = self.view.value('hotkey_manager').start(enabled_specs, self.on_global_hotkey)
         registered = len(self.view.value('hotkey_manager').registered_names)
         fallback_names = self.view.value('hotkey_manager').fallback_names
         unresolved_errors = {name: error for name, error in errors.items() if name not in fallback_names}
+        if changed_name in unresolved_errors:
+            raise RuntimeError('Windows 无法注册这个组合键，请换一个按键。')
         active_count = registered + len(fallback_names)
         if unresolved_errors:
             conflict_details = '、'.join((f'{self.view.value('hotkey_specs_by_name')[name].label.split('  ', 1)[0]}（WinError {error}）' for name, error in unresolved_errors.items()))
@@ -2355,7 +2413,7 @@ class TrainerApplication:
             raise
 
     def hotkey_actions(self):
-        return {'read_unit': self.read_unit_with_sound, 'hero_level': self.elephant_set_hero_level, 'instant_move': self.elephant_move_to_mouse, 'kill_unit': self.elephant_kill_selected_units, 'explode_unit': lambda: self.elephant_batch_action(self.elephant_trainer().explode_selected_unit, '爆炸选中单位'), 'reveal_map': lambda: self.elephant_action(lambda: self.elephant_trainer().set_map_revealed(True), '全地图视野已开启'), 'hide_map': lambda: self.elephant_action(lambda: self.elephant_trainer().set_map_revealed(False), '战争迷雾已恢复'), 'invulnerable': lambda: self.elephant_batch_action(lambda: self.elephant_trainer().set_selected_unit_invulnerable(True), '设置选中单位无敌'), 'vulnerable': lambda: self.elephant_batch_action(lambda: self.elephant_trainer().set_selected_unit_invulnerable(False), '取消选中单位无敌'), 'reset_cooldown': lambda: self.elephant_batch_action(self.elephant_trainer().reset_selected_unit_cooldown, '重置选中单位冷却'), 'clone_to_self': lambda: self.elephant_create_unit(True), 'duplicate_inventory': self.elephant_duplicate_inventory, 'unit_scale': self.elephant_set_scale, 'item_charges': self.elephant_set_inventory_charges, 'drop_inventory': self.elephant_drop_inventory, 'add_ability': self.elephant_add_ability, 'clone_unit': lambda: self.elephant_create_unit(True, preserve_owner=True), 'take_control': lambda: self.elephant_batch_action(self.elephant_trainer().take_selected_unit_control, '取得选中单位控制权'), 'add_resources': self.elephant_add_resources, 'mass_clone': self.elephant_mass_clone, 'ability_level': self.elephant_set_ability_level, 'remove_ability': self.elephant_remove_ability, 'all_auras': self.elephant_add_standard_auras, 'all_passives': self.elephant_add_standard_passives, 'six_artifacts': self.elephant_add_six_artifacts, 'reinforcements': self.elephant_create_reinforcement, 'preset_item': self.elephant_add_preset_item, 'preset_tech': self.elephant_set_preset_tech, 'create_all_items': self.elephant_create_all_items, 'ignore_collision': lambda: self.elephant_batch_action(lambda: self.elephant_trainer().set_selected_unit_pathing(False), '关闭选中单位碰撞'), 'hero_attributes': self.elephant_set_hero_attributes, 'skill_points': self.elephant_add_skill_points, 'kill_owner_units': self.elephant_kill_owner_units, 'xp_rate': self.elephant_set_xp_rate, 'game_speed': self.elephant_toggle_game_speed, 'reset_ability': self.elephant_reset_ability, 'all_debuffs': self.elephant_apply_all_debuffs, 'all_buffs': self.elephant_apply_all_buffs, 'fullscreen_swarm': lambda: self.elephant_fullscreen_cast(self.elephant_trainer().cast_fullscreen_swarm, '全屏腐臭蜂群'), 'fullscreen_clap': lambda: self.elephant_fullscreen_cast(self.elephant_trainer().cast_fullscreen_clap, '全屏雷霆一击'), 'fullscreen_monsoon': lambda: self.elephant_fullscreen_cast(self.elephant_trainer().cast_fullscreen_monsoon, '全屏季风'), 'fullscreen_starfall': lambda: self.elephant_fullscreen_cast(self.elephant_trainer().cast_fullscreen_starfall, '全屏群星陨落'), 'fullscreen_forked': lambda: self.elephant_fullscreen_cast(self.elephant_trainer().cast_fullscreen_forked_lightning, '全屏叉状闪电'), 'fullscreen_auto': self.elephant_fullscreen_auto, 'toggle_unit_pause': self.elephant_toggle_unit_pause, 'toggle_game_pause': self.elephant_toggle_game_pause, 'end_game': lambda: self.elephant_action(lambda: self.elephant_trainer().end_current_game(True), '已结束当前游戏'), 'remove_all_abilities': self.elephant_remove_all_abilities, 'ally_health_lock': self.elephant_toggle_ally_health_lock, 'allied_cooldowns': lambda: f'已重置我方 {self.elephant_trainer().reset_local_player_unit_cooldowns()} 个单位的技能冷却', 'rapid_build': self.elephant_toggle_rapid_build, 'instant_victory': lambda: self.send_cheat_command('直接胜利', '直接胜利指令已发送'), **{f'stat_{key}': lambda stat_key=key: self.elephant_set_stat_detail(stat_key) for key in self.view.value('elephant_stat_values')}}
+        return {'read_unit': self.read_unit_with_sound, 'unit_model': self.elephant_change_model, 'hero_level': self.elephant_set_hero_level, 'instant_move': self.elephant_move_to_mouse, 'kill_unit': self.elephant_kill_selected_units, 'explode_unit': lambda: self.elephant_batch_action(self.elephant_trainer().explode_selected_unit, '爆炸选中单位'), 'reveal_map': lambda: self.elephant_action(lambda: self.elephant_trainer().set_map_revealed(True), '全地图视野已开启'), 'hide_map': lambda: self.elephant_action(lambda: self.elephant_trainer().set_map_revealed(False), '战争迷雾已恢复'), 'invulnerable': lambda: self.elephant_batch_action(lambda: self.elephant_trainer().set_selected_unit_invulnerable(True), '设置选中单位无敌'), 'vulnerable': lambda: self.elephant_batch_action(lambda: self.elephant_trainer().set_selected_unit_invulnerable(False), '取消选中单位无敌'), 'reset_cooldown': lambda: self.elephant_batch_action(self.elephant_trainer().reset_selected_unit_cooldown, '重置选中单位冷却'), 'clone_to_self': lambda: self.elephant_create_unit(True), 'duplicate_inventory': self.elephant_duplicate_inventory, 'unit_scale': self.elephant_set_scale, 'item_charges': self.elephant_set_inventory_charges, 'drop_inventory': self.elephant_drop_inventory, 'add_ability': self.elephant_add_ability, 'clone_unit': lambda: self.elephant_create_unit(True, preserve_owner=True), 'take_control': lambda: self.elephant_batch_action(self.elephant_trainer().take_selected_unit_control, '取得选中单位控制权'), 'add_resources': self.elephant_add_resources, 'mass_clone': self.elephant_mass_clone, 'ability_level': self.elephant_set_ability_level, 'remove_ability': self.elephant_remove_ability, 'all_auras': self.elephant_add_standard_auras, 'all_passives': self.elephant_add_standard_passives, 'six_artifacts': self.elephant_add_six_artifacts, 'reinforcements': self.elephant_create_reinforcement, 'preset_item': self.elephant_add_preset_item, 'preset_tech': self.elephant_set_preset_tech, 'create_all_items': self.elephant_create_all_items, 'ignore_collision': lambda: self.elephant_batch_action(lambda: self.elephant_trainer().set_selected_unit_pathing(False), '关闭选中单位碰撞'), 'hero_attributes': self.elephant_set_hero_attributes, 'skill_points': self.elephant_add_skill_points, 'kill_owner_units': self.elephant_kill_owner_units, 'xp_rate': self.elephant_set_xp_rate, 'game_speed': self.elephant_toggle_game_speed, 'reset_ability': self.elephant_reset_ability, 'all_debuffs': self.elephant_apply_all_debuffs, 'all_buffs': self.elephant_apply_all_buffs, 'fullscreen_swarm': lambda: self.elephant_fullscreen_cast(self.elephant_trainer().cast_fullscreen_swarm, '全屏腐臭蜂群'), 'fullscreen_clap': lambda: self.elephant_fullscreen_cast(self.elephant_trainer().cast_fullscreen_clap, '全屏雷霆一击'), 'fullscreen_monsoon': lambda: self.elephant_fullscreen_cast(self.elephant_trainer().cast_fullscreen_monsoon, '全屏季风'), 'fullscreen_starfall': lambda: self.elephant_fullscreen_cast(self.elephant_trainer().cast_fullscreen_starfall, '全屏群星陨落'), 'fullscreen_forked': lambda: self.elephant_fullscreen_cast(self.elephant_trainer().cast_fullscreen_forked_lightning, '全屏叉状闪电'), 'fullscreen_auto': self.elephant_fullscreen_auto, 'toggle_unit_pause': self.elephant_toggle_unit_pause, 'toggle_game_pause': self.elephant_toggle_game_pause, 'end_game': lambda: self.elephant_action(lambda: self.elephant_trainer().end_current_game(True), '已结束当前游戏'), 'remove_all_abilities': self.elephant_remove_all_abilities, 'ally_health_lock': self.elephant_toggle_ally_health_lock, 'allied_cooldowns': lambda: f'已重置我方 {self.elephant_trainer().reset_local_player_unit_cooldowns()} 个单位的技能冷却', 'rapid_build': self.elephant_toggle_rapid_build, 'instant_victory': lambda: self.send_cheat_command('直接胜利', '直接胜利指令已发送'), **{f'stat_{key}': lambda stat_key=key: self.elephant_set_stat_detail(stat_key) for key in self.view.value('elephant_stat_values')}}
 
     def ui_reveal_map(self):
         return self.call_async(lambda: self.elephant_action(lambda: self.elephant_trainer().set_map_revealed(True), '全地图视野已开启'))

@@ -607,6 +607,7 @@ ELEPHANT_HOTKEY_SPECS = (
     GlobalHotkeySpec("hero_level", "Ctrl+Q  英雄等级", MOD_CONTROL, ord("Q")),
     GlobalHotkeySpec("instant_move", "Ctrl+X  瞬间移动", MOD_CONTROL, ord("X")),
     GlobalHotkeySpec("kill_unit", "Ctrl+Shift+K  秒杀选中单位", MOD_CONTROL | MOD_SHIFT, ord("K"), dangerous=True),
+    GlobalHotkeySpec("unit_model", "Ctrl+Shift+M  更换单位模型", MOD_CONTROL | MOD_SHIFT, ord("M"), dangerous=True),
     GlobalHotkeySpec("explode_unit", "Ctrl+W  瞬间爆炸目标单位", MOD_CONTROL, ord("W"), dangerous=True),
     GlobalHotkeySpec("reveal_map", "Home  开图", 0, VK_HOME),
     GlobalHotkeySpec("hide_map", "End  关图", 0, VK_END),
@@ -728,7 +729,7 @@ NATIVE_COMPONENT_FIELD_SPECS = {
         ("base_agility", "hero", "i32"), ("move_speed", "move", "f32"),
     ))
 }
-CURRENT_ENGINE_UNIT_STAT_FIELDS = frozenset(("armor", "armor_type", "intelligence_total", "attack1_range", "attack2_range", "attack1_type", "attack2_type"))
+CURRENT_ENGINE_UNIT_STAT_FIELDS = frozenset(("armor", "armor_type", "intelligence_total", "attack1_acquire_range", "attack1_range", "attack2_range", "attack1_type", "attack2_type"))
 for _attack_number in (1, 2):
     for _index, _name in enumerate(("multiplier", "multiplier_cache", "dice", "base1", "base2",
             "dice_cache", "internal_bonus1", "internal_bonus2", "sound", "type", "max_targets",
@@ -2614,6 +2615,8 @@ class War3Trainer(NativeFacade, ExtensionsFacade, UnitsFacade, AbilitiesFacade, 
         "attack_damage_item": "attack1_internal_bonus1",
     }
     FIELD_KEY_ALIASES = {
+        'attack_range': 'attack1_range',
+        'attack2_acquire_range': 'attack1_acquire_range',
         "added_strength": "strength_growth",
         "added_intelligence": "intelligence_growth",
         "added_agility": "agility_growth",

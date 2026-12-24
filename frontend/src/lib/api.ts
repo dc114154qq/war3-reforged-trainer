@@ -1,3 +1,16 @@
+export interface GameTextsState {
+  status: string
+  jobId: string
+  active: Record<string, string>
+  count?: number
+  path?: string
+  build?: string
+  issue?: string
+  file?: string
+  error?: string
+  rendering?: boolean
+}
+
 export interface MapCatalogChange {field:string;label:string;labelEn?:string;level:number;index:number;value:unknown;rawValue:unknown;baseValue:unknown;baseKnown:boolean;file:string;storage:string;}
 export interface MapCatalogRow {heroNames?:string[];isHero?:boolean;id:string;kind:string;rawcode:string;base:string;name:string;description:string;scope:string;changeType:string;changeCount:number;files:string[];changes?:MapCatalogChange[];maxLevel?:number;}
 export interface CatalogDiagnostic {scope:string;file:string;message:string;impact?:string;severity?:string;stringId?:string;byteOffset?:number;usedBy?:string[];}
@@ -82,6 +95,7 @@ export const api = {
   startMapScripts: (paths:string[],folder:string,options:MapScriptOptions,combined=false) => callApi<{success:boolean;jobId:string}>('start_map_scripts',paths,folder,options,combined),
   getMapScriptProgress: (id='') => callApi<MapScriptProgress>('get_map_script_progress',id),
   cancelMapScripts: (id='') => callApi<{success:boolean}>('cancel_map_scripts',id),
+  gameTexts: (action: string, params?: Record<string, string>) => callApi<GameTextsState>('game_texts', action, params ?? {}),
   startMapCatalog: (path:string) => callApi<{success:boolean;jobId:string}>('start_map_catalog',path),
   getMapCatalogProgress: (id='') => callApi<MapCatalogProgress>('get_map_catalog_progress',id),
   cancelMapCatalog: (id='') => callApi<{success:boolean}>('cancel_map_catalog',id),
@@ -176,6 +190,9 @@ export const api = {
 
   // 10. Hotkeys
   getAllHotkeys: () => callApi<HotkeyItem[]>('get_all_hotkeys'),
+  setHotkeyCapture: (active: boolean) => callApi<{ success: boolean }>('set_hotkey_capture', active),
+  setHotkeyBinding: (name: string, key: string) => callApi<{ success: boolean; hotkeys: HotkeyItem[] }>('set_hotkey_binding', name, key),
+  restoreDefaultHotkeys: () => callApi<{ success: boolean; hotkeys: HotkeyItem[] }>('restore_default_hotkeys'),
   setHotkeyCheck: (name: string, enabled: boolean) => callApi<{ success: boolean; name?: string; enabled?: boolean; error?: string }>('set_hotkey_check', name, enabled),
   setAllHotkeysChecks: (enabled: boolean) => callApi<{ success: boolean; enabled: boolean; hotkeys: HotkeyItem[] }>('set_all_hotkeys_checks', enabled),
   setHotkeyParameter: (paramKey: string, value: string) => callApi<{ success: boolean; paramKey?: string; value?: string; error?: string }>('set_hotkey_parameter', paramKey, value),

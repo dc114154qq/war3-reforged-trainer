@@ -4,8 +4,10 @@ import struct
 from war3_selection_protocol import (SIGNATURES as SELECTION_SIGNATURES,
     build_work as build_selection, validate_work as validate_selection, decode_work as decode_selection)
 MAX_FIELDS=32
+SKIN_ID=int.from_bytes(b'skin','big')
+SKIN_SIGNATURES={1:('BlzGetUnitSkin','(Hunit;)I'),7:('BlzSetUnitSkin','(Hunit;I)V')}
 HEADER,FIELDS,STATUS,BEFORE,AFTER,WORK_SIZE=584,616,1128,1224,4296,7368
-ABI=struct.pack('<3I',0x24268082,216,WORK_SIZE)
+ABI=struct.pack('<3I',0x24268084,216,WORK_SIZE)
 SIGNATURES=tuple((f'Blz{verb}Unit{weapon}{kind}Field',f'(Hunit;Hunit{weapon.lower()}{kind.lower()}field;'+('I' if weapon else '')+(value if verb=='Set' else '')+')'+('B' if verb=='Set' else value))
     for verb in ('Get','Set') for weapon in ('','Weapon') for kind,value in (('Boolean','B'),('Integer','I'),('Real','R')))
 
@@ -41,6 +43,13 @@ def handler_indices(fields,action):
     gets={kind+(3 if weapon else 0) for _,kind,weapon,_ in fields}
     return gets|{i+6 for i in gets} if action else gets
 
+def field_signatures(fields):
+    if any(row[0]==SKIN_ID for row in fields):
+        if len(fields)!=1 or tuple(fields[0][1:3])!=(1,0):
+            raise ValueError('模型代码请单独读写')
+        return SKIN_SIGNATURES
+    return SIGNATURES
+
 def build_work(entries,tls,fields,action=0,target_unit=0,rawcode=0):
     fields=tuple(descriptor(row) for row in fields)
     if type(action) is not int or action not in (0,1) or not 1<=len(fields)<=32:raise ValueError('单位字段动作或数量无效')
@@ -48,7 +57,7 @@ def build_work(entries,tls,fields,action=0,target_unit=0,rawcode=0):
     if bool(target_unit)!=bool(rawcode) or action and (len(fields)!=1 or not target_unit):raise ValueError('写入需要唯一完整目标，每次只写一个字段')
     pointers=[0]*12
     for i in handler_indices(fields,action):
-        name,signature=SIGNATURES[i];entry=entries.get(name)
+        name,signature=field_signatures(fields)[i];entry=entries.get(name)
         if entry is None or entry.name!=name or entry.signature!=signature:raise ValueError('单位字段接口缺失或签名不符：'+name)
         pointers[i]=entry.handler
     result=bytearray(build_selection(entries));result.extend(struct.pack('<13Q',*pointers,tls))

@@ -1,0 +1,23 @@
+.form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px 16px;
+  max-width: 920px;
+  margin: 16px 0 8px;
+}
+
+.result {
+  margin-top: 14px;
+}
+
+.path {
+  overflow-wrap: anywhere;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 720px) {
+  .form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

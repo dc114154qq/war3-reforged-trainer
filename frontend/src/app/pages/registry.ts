@@ -19,6 +19,7 @@ export const PAGES: Record<PageId, LazyExoticComponent<ComponentType>> = {
   catalogs: lazy(() => import('./codex/CatalogPage')),
   map_catalog: lazy(() => import('./codex/MapCatalogPage')),
   equipment3: lazy(() => import('./codex/Equipment3Page')),
+  game_texts: lazy(() => import('./codex/GameTextsPage')),
   hero_skills: lazy(() => import('./codex/HeroSkillsPage')),
   map_scripts: lazy(() => import('./huolong/MapScriptsPage')),
   archive: lazy(() => import('./archive/ArchivePage')),

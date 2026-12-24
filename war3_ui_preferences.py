@@ -16,7 +16,7 @@ ELEPHANT_INPUTS = frozenset({
     'ability_level', 'tech_rawcode', 'tech_level', 'xp_rate', 'item_charges',
     'resource_amount', 'mass_clone_count', 'reinforcement_rawcode', 'preset_item_rawcode',
     'preset_tech_rawcode', 'hero_attributes', 'skill_points', 'reset_ability_rawcode',
-    'auto_effect_count', 'game_speed',
+    'auto_effect_count', 'game_speed', 'unit_model',
 })
 
 
@@ -30,6 +30,11 @@ def _preferences(data):
     if data.get('language') in ('zh', 'en', 'fr'):
         result['language'] = data['language']
     checks = data.get('hotkey_checks')
+    bindings = data.get('hotkey_bindings')
+    if isinstance(bindings, dict):
+        result['hotkey_bindings'] = {name: key for name, key in bindings.items()
+                                     if isinstance(name, str) and len(name) <= 64
+                                     and isinstance(key, str) and len(key) <= 40}
     if isinstance(checks, dict):
         result['hotkey_checks'] = {key: value for key, value in checks.items()
                                    if isinstance(key, str) and len(key) <= 64 and type(value) is bool}

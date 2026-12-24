@@ -15,7 +15,7 @@ from typing import Any, Callable
 
 from war3_metadata import APP_VERSION, PRODUCT_EDITION_LABEL
 from war3_app import desktop_services
-from war3_application import TrainerApplication
+from war3_application import TrainerApplication, configured_hotkeys
 from war3_webview_viewport import WebStateViewPort, VirtualTree, VirtualControl
 from war3_artifact_plan import (
     ArtifactPlanStore,
@@ -40,6 +40,7 @@ _ACTION_TITLES = {
         'pause_unit':'暂停单位','resume_unit':'恢复单位行动','set_scale':'修改单位缩放',
         'take_control':'接管单位','kill_unit':'杀死单位','explode_unit':'爆炸单位','remove_unit':'移除单位',
         'kill_owner_units':'消灭同属主单位','create_unit':'创建或复制单位','add_item':'添加物品',
+        'unit_model':'更换单位模型',
         'clear_inventory':'清空物品栏','add_ability':'添加技能','remove_ability':'删除技能',
         'set_ability_level':'修改技能等级','set_tech':'修改科技等级','set_xp_rate':'修改经验倍率',
     },
@@ -140,6 +141,8 @@ class DesktopBridgeApi:
         from war3_definition_jobs import DefinitionJobs
         self._definition_jobs=DefinitionJobs(self.services.prepare_extension_definitions,self.app.start_operation_thread,
             lambda exc:self._failure(exc,'prepare_backpack_definitions'))
+        from war3_game_texts import GameTexts
+        self._game_texts = GameTexts(self.app.start_operation_thread)
         from war3_map_catalog_jobs import MapCatalogJobs
         self._map_catalog_jobs=MapCatalogJobs(self.app.start_operation_thread,
             lambda exc:self._failure(exc,'map_object_catalog'))
@@ -211,6 +214,7 @@ class DesktopBridgeApi:
 
     def close(self):
         self._definition_jobs.cancel()
+        self._game_texts.cancel()
         self._map_catalog_jobs.cancel()
         self._map_script_jobs.cancel()
         with self.port.dispatch_lock:
@@ -819,7 +823,8 @@ class DesktopBridgeApi:
                                       for name, record in plans.items() if 'backpack' in record},
             'currentLoadoutChoice': choice,
             'talentChoices': list(getattr(self.port.value('extension_talent_choice_box'), 'values', ())),
-            'talentNames': TALENT_TEXT.get(self.port.value('ui_language')['code'], TALENT_TEXT['en']),
+            'talentNames': {**TALENT_TEXT.get(self.port.value('ui_language')['code'], TALENT_TEXT['en']),
+                            **DesktopBridgeApi._catalog_overlay(self, self.port.value('ui_language')['code']).get('talents', {})},
             'loadoutWarnings': {key: value for key, value in (self.port.value('state').get('extension_snapshot') or {}).items()
                                 if key in ('loadout_charge_mismatches', 'loadout_postcondition_warning', 'loadout_talents', 'loadout_talent_summary', 'talent_display_warning')},
         }
@@ -1058,6 +1063,9 @@ class DesktopBridgeApi:
                 self.app.elephant_kill_owner_units()
 
             # Create & Items
+            elif action_name == "unit_model":
+                self.port.value('elephant_unit_model').set(str(params.get('rawcode', '')))
+                self.app.elephant_change_model()
             elif action_name == "create_unit":
                 rawcode = params.get("rawcode", "")
                 if rawcode:
@@ -1120,7 +1128,7 @@ class DesktopBridgeApi:
     def get_elephant_parameters(self):
         return {key:self.port.value('elephant_'+key).get() for key in (
             'hero_level','unit_scale','unit_rawcode','item_rawcode','ability_rawcode','ability_level',
-            'tech_rawcode','tech_level','xp_rate')}
+            'tech_rawcode','tech_level','xp_rate','unit_model')}
 
     def set_elephant_parameter(self,key: str,value: str):
         if key not in self.get_elephant_parameters():raise ValueError('参数已变化，请重新打开此页面。')
@@ -1181,12 +1189,13 @@ class DesktopBridgeApi:
     # =========================================================================
 
     def get_all_hotkeys(self) -> list[dict[str, Any]]:
-        specs = self.services.hotkeys
+        specs = self.port.value('hotkey_specs_by_name').values()
         checks = self.port.value("elephant_hotkey_checks")
         stat_values = self.port.value("elephant_stat_values")
 
         param_map = {
             "hero_level": ("elephant_hero_level", "等级"),
+            "unit_model": ("elephant_unit_model", "单位模型 ID"),
             "unit_scale": ("elephant_unit_scale", "缩放"),
             "item_charges": ("elephant_item_charges", "数量"),
             "add_ability": ("elephant_ability_rawcode", "技能ID"),
@@ -1230,7 +1239,7 @@ class DesktopBridgeApi:
                 category = "stats"
             elif name.startswith("fullscreen_"):
                 category = "fullscreen"
-            elif name in ("instant_move", "kill_unit", "explode_unit", "clone_unit", "clone_to_self", "take_control", "mass_clone", "kill_owner_units"):
+            elif name in ("instant_move", "kill_unit", "unit_model", "explode_unit", "clone_unit", "clone_to_self", "take_control", "mass_clone", "kill_owner_units"):
                 category = "combat"
             elif name in ("reveal_map", "hide_map", "toggle_game_pause", "end_game", "rapid_build", "instant_victory", "game_speed", "add_resources"):
                 category = "world"
@@ -1247,6 +1256,52 @@ class DesktopBridgeApi:
                 "category": category,
             })
         return result
+
+    def set_hotkey_capture(self, active: bool):
+        if self.app.recording_hotkey != active:
+            self.app.recording_hotkey = active
+            if not self.offline and self.port.value('elephant_hotkeys_enabled').get():
+                self.app.refresh_elephant_hotkeys()
+        return {'success': True}
+
+    def set_hotkey_binding(self, name: str, key: str):
+        specs = self.port.value('hotkey_specs_by_name')
+        if name not in specs:
+            raise ValueError('找不到要设置的快捷键，请刷新全局快捷键列表。')
+        assignments = {action: spec.label.split()[0] for action, spec in specs.items()}
+        assignments[name] = key
+        return self._apply_hotkeys(configured_hotkeys(assignments), changed_name=name)
+
+    def restore_default_hotkeys(self):
+        return self._apply_hotkeys(configured_hotkeys({}))
+
+    def _apply_hotkeys(self, updated, changed_name=None):
+        specs = self.port.value('hotkey_specs_by_name')
+        checks = self.port.value('elephant_hotkey_checks')
+        previous = dict(specs)
+        previous_checks = {name: check.get() for name, check in checks.items()}
+        changes = {'hotkey_bindings': {spec.name: updated[spec.name].label.split()[0]
+                                      for spec in self.services.hotkeys if updated[spec.name] != spec}}
+        if changed_name is None:
+            changes['hotkey_checks'] = {name: not spec.dangerous and name in self.port.value('hotkey_callbacks')
+                                        for name, spec in updated.items()}
+        live = not self.offline and self.port.value('elephant_hotkeys_enabled').get()
+        self.app.recording_hotkey = False
+        try:
+            specs.update(updated)
+            for name, enabled in changes.get('hotkey_checks', {}).items():
+                checks[name].set(enabled)
+            if live:
+                self.app.refresh_elephant_hotkeys(changed_name=changed_name)
+            self.app.save_ui_preferences(**changes)
+        except Exception:
+            specs.update(previous)
+            for name, enabled in previous_checks.items():
+                checks[name].set(enabled)
+            if live:
+                self.app.refresh_elephant_hotkeys()
+            raise
+        return {'success': True, 'hotkeys': self.get_all_hotkeys()}
 
     def set_hotkey_check(self, name: str, enabled: bool) -> dict[str, Any]:
         checks = self.port.value("elephant_hotkey_checks")
@@ -1286,6 +1341,7 @@ class DesktopBridgeApi:
         else:
             param_var_map = {
                 "hero_level": "elephant_hero_level",
+                "unit_model": "elephant_unit_model",
                 "unit_scale": "elephant_unit_scale",
                 "item_charges": "elephant_item_charges",
                 "add_ability": "elephant_ability_rawcode",
@@ -1334,6 +1390,22 @@ class DesktopBridgeApi:
     # =========================================================================
     # 11-14. Search Catalogs
     # =========================================================================
+
+    def game_texts(self, action='status', params=None):
+        params = params or {}
+        if action == 'start':
+            return self._game_texts.start(params['game'], params['output'], params['locale'])
+        if action == 'cancel':
+            return self._game_texts.cancel()
+        if action in ('apply', 'restore'):
+            return self._game_texts.apply(params.get('jobId'), action == 'restore')
+        if action == 'status':
+            return self._game_texts.snapshot()
+        raise ValueError('Unknown game text action')
+
+    def _catalog_overlay(self, language):
+        job = getattr(self, '_game_texts', None)
+        return job.active.get(language, {}) if job else {}
 
     def start_map_catalog(self, path: str):
         return self._map_catalog_jobs.start(path)
@@ -1390,6 +1462,13 @@ class DesktopBridgeApi:
             raise ValueError('此资料分类不可用，请从单位、物品、技能或科技中重新选择。')
         language = self.port.value('ui_language')['code']
         matches = search_id_entries(kind, query)
+        overlay = DesktopBridgeApi._catalog_overlay(self, language)
+        texts = overlay.get('ids', {}).get(kind, {})
+        if texts and query.strip():
+            needle = query.strip().casefold()
+            found = set(matches)
+            matches = tuple(entry for entry in ID_CATALOG[kind] if entry in found
+                            or any(needle in text.casefold() for text in texts.get(entry.rawcode, ())))
         if language == 'fr' and query.strip():
             # French names and descriptions are searched too, in catalog order.
             needle = query.strip().casefold()
@@ -1409,7 +1488,14 @@ class DesktopBridgeApi:
             else:
                 category, description = row.category_en, row.description_en or row.description_zh
                 source = 'Warcraft III 3.0.1.24371 base game data'
-            return {"rawcode": row.rawcode, "name_zh": row.name_zh, "name_en": row.name_en, "name_fr": name_fr,
+            names = {'name_zh': row.name_zh, 'name_en': row.name_en, 'name_fr': name_fr}
+            name, detail = texts.get(row.rawcode, ('', ''))
+            if name:
+                names['name_' + language] = name
+            if detail:
+                description = detail
+                source = 'Warcraft III ' + overlay['build']
+            return {"rawcode": row.rawcode, **names,
                     "category": category, "description": description, "descriptionSource": source,
                     "descriptionPartial": row.description_partial,
                     **({"maxLevel": upgrade_max_level(row)} if kind == "upgrade" else {})}
@@ -1424,7 +1510,12 @@ class DesktopBridgeApi:
 
 
     def search_3_equipment(self, query: str = "") -> dict[str, Any]:
-        matches = search_equipment(query, localized_equipment(self.port.value('ui_language')['code']))
+        language = self.port.value('ui_language')['code']
+        entries = localized_equipment(language)
+        texts = DesktopBridgeApi._catalog_overlay(self, language).get('equipment')
+        if texts:
+            entries = tuple({**row, **texts.get(row['code'], {})} for row in entries)
+        matches = search_equipment(query, entries)
         rows = [
             {"name": row["name"], "code": row["code"], "description": row["description"]}
             for row in matches
@@ -1437,13 +1528,19 @@ class DesktopBridgeApi:
 
     def search_3_hero_skills(self, hero: str = "", query: str = "") -> dict[str, Any]:
         language = self.port.value('ui_language')['code']
-        matches = search_skills(query, hero, localized_skills(language))
+        overlay = DesktopBridgeApi._catalog_overlay(self, language)
+        names = {**HERO_TEXT.get(language, {}), **overlay.get('heroes', {})}
+        entries = localized_skills(language)
+        if overlay:
+            entries = tuple({**row, **overlay['skills'].get(row['code'], {}),
+                             'hero': names.get(row['unit_code'], row['hero'])} for row in entries)
+            hero = next((code for code, name in names.items() if name == hero), hero)
+        matches = search_skills(query, hero, entries)
         rows = [
             {"hero": row["hero"], "unitCode": row["unit_code"], "name": row["name"], "code": row["code"],
              "levels": row["levels"], "description": row["description"]}
             for row in matches
         ]
-        names = HERO_TEXT.get(language, {})
         hero_options = [{"code": code, "name": names.get(code, name)} for code, name in HEROES]
         return {
             "heroes": [ALL_HEROES] + [option["name"] for option in hero_options],
@@ -1640,11 +1737,12 @@ def _serialized_api(method):
                     'search_id_catalog', 'search_3_equipment', 'search_3_hero_skills',
                     'prepare_backpack_definitions', 'start_backpack_definitions', 'choose_definition_file',
                     'start_backpack_definitions_batch', 'choose_definition_files',
-                    'start_map_catalog','export_map_catalog',
+                    'start_map_catalog','export_map_catalog','game_texts',
                     'get_map_script_options','save_map_script_options','start_map_scripts',
                     'choose_definition_folder', 'save_artifact_plan', 'restore_default_artifact_plan',
                     'get_elephant_parameters', 'set_elephant_parameter', 'set_hotkeys_enabled',
-                    'set_hotkey_check', 'set_all_hotkeys_checks', 'set_hotkey_parameter', 'close'}:
+                    'set_hotkey_check', 'set_all_hotkeys_checks', 'set_hotkey_parameter', 'set_hotkey_capture',
+                    'set_hotkey_binding', 'restore_default_hotkeys', 'close'}:
                     raise RuntimeError('离线界面验收：未连接游戏')
             outer = getattr(self, '_api_depth', 0) == 0
             self._api_depth = getattr(self, '_api_depth', 0) + 1

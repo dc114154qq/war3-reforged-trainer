@@ -93,6 +93,8 @@ __declspec(dllexport) uint64_t BridgeAttackSpeedQuery(void) {
             float target_aps = AttackSpeedReal(w->target_aps_bits);
             float target_base;
             uint32_t setter_error = 0;
+            int32_t other_weapon = 1 - (int32_t)w->weapon;
+            uint32_t other_bits = w->get_cooldown(target_unit, other_weapon);
             if (!AttackSpeedFinitePositive(target_aps) || target_aps < 0.001f ||
                 target_aps > 1000.0f) {
                 w->error = 103;
@@ -111,20 +113,24 @@ __declspec(dllexport) uint64_t BridgeAttackSpeedQuery(void) {
             }
             after_base = AttackSpeedReal(w->get_cooldown(target_unit, (int32_t)w->weapon));
             w->get_effective((void *)(uintptr_t)w->attack, &after_effective, (int32_t)w->weapon);
-            if (!AttackSpeedFinitePositive(after_base) ||
-                !AttackSpeedFinitePositive(after_effective)) {
-                w->error = setter_error ? setter_error : 105;
-                return 0;
-            }
-            after_true_aps = 1.0f / after_effective;
-            if (after_true_aps < target_aps - (target_aps * 0.0001f + 0.0001f) ||
-                after_true_aps > target_aps + (target_aps * 0.0001f + 0.0001f)) {
+            int valid = AttackSpeedFinitePositive(after_base) && AttackSpeedFinitePositive(after_effective);
+            after_true_aps = valid ? 1.0f / after_effective : 0.0f;
+            float tolerance = target_aps > 1.0f ? target_aps * 0.0001f : 0.0001f;
+            if (setter_error || !valid || w->get_cooldown(target_unit, other_weapon) != other_bits ||
+                after_true_aps < target_aps - tolerance || after_true_aps > target_aps + tolerance) {
                 __try {
-                    w->set_cooldown(target_unit, &base, (int32_t)w->weapon);
+                    if (AttackSpeedBits(after_base) != w->base_bits)
+                        w->set_cooldown(target_unit, &base, (int32_t)w->weapon);
+                    if (w->get_cooldown(target_unit, other_weapon) != other_bits) {
+                        float other_base = AttackSpeedReal(other_bits);
+                        w->set_cooldown(target_unit, &other_base, other_weapon);
+                    }
+                    if (w->get_cooldown(target_unit, other_weapon) != other_bits ||
+                        w->get_cooldown(target_unit, (int32_t)w->weapon) != w->base_bits) w->reserved = 1;
                 } __except (EXCEPTION_EXECUTE_HANDLER) {
                     w->reserved = GetExceptionCode();
                 }
-                w->error = setter_error ? setter_error : 106;
+                w->error = setter_error ? setter_error : (valid ? 106 : 105);
                 return 0;
             }
         } else {

@@ -21,8 +21,9 @@ class UnitsService:
             dict(fields=fields,action=action,target_unit=target_unit,rawcode=rawcode,compatibility='3.0.1.24342'))
 
     def unit_fields(self,fields,action=0,target_unit=0,rawcode=0):
-        from war3_unit_field_protocol import SIGNATURES as FIELD_SIGNATURES,build_work,decode_work,handler_indices
+        from war3_unit_field_protocol import field_signatures,build_work,decode_work,handler_indices
         fields=tuple(fields)
+        FIELD_SIGNATURES=field_signatures(fields)
         names=tuple(n for n,_ in SIGNATURES)+tuple(FIELD_SIGNATURES[i][0] for i in sorted(handler_indices(fields,action)))
         return self._execute('unit_field',names,lambda entries,tls:build_work(entries,tls,fields,action,target_unit,rawcode),
             decode_work,dict(fields=fields,action=action,target_unit=target_unit,rawcode=rawcode))

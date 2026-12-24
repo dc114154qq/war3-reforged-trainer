@@ -1,5 +1,18 @@
 // English for the Elephant chapter: classic actions and global hotkeys.
 const en: Record<string, string> = {
+  '已恢复默认快捷键': 'Default hotkeys restored',
+  '更改 {name} 的快捷键': 'Change hotkey for {name}',
+  '点击改键': 'Click to change this hotkey',
+  '改键': 'Edit',
+  '恢复默认设置': 'Restore defaults',
+  '恢复全部快捷键的默认按键和勾选状态？全局开关和填写的参数会保留。': 'Restore all default key bindings and checkboxes? Your global switch and parameter values will be kept.',
+  '确认恢复': 'Restore',
+  '快捷键已保存': 'Hotkey saved',
+  '按下新的单键或组合键，再点保存。按 Esc 取消。': 'Press a new key or combination and click Save. Press Esc to cancel.',
+  '保存': 'Save',
+  '正在准备…': 'Preparing…',
+  '请换一个按键': 'Choose another key',
+  '这个按键已分配给「{name}」，请换一个。': 'This hotkey is assigned to “{name}”. Choose another one.',
   '{action}：已完成': '{action}: done',
   '这些功能作用于游戏里当前选中的单位或整局游戏。输入框里的数值会记住，全局快捷键也用同一组数值。':
     'These act on the unit selected in the game or on the whole game. Values you enter are remembered and global hotkeys use the same ones.',
@@ -31,6 +44,8 @@ const en: Record<string, string> = {
   '把选中的目标单位变成你的。': 'Make the selected target unit yours.',
   '删除单位': 'Remove unit',
   '秒杀选中单位': 'Kill selected units',
+  '单位模型 ID': 'Unit model ID',
+  '更换单位模型': 'Change unit model',
   '秒杀该玩家全部单位': 'Kill all of that player’s units',
   '按住秒杀该玩家全部单位': 'Hold to kill all of that player’s units',
 

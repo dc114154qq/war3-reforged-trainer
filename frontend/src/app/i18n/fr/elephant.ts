@@ -1,5 +1,18 @@
 // French for the Elephant chapter: classic actions and global hotkeys.
 const fr: Record<string, string> = {
+  '已恢复默认快捷键': 'Raccourcis par défaut rétablis',
+  '更改 {name} 的快捷键': 'Modifier le raccourci de {name}',
+  '点击改键': 'Cliquer pour changer de touche',
+  '改键': 'Modifier',
+  '恢复默认设置': 'Réglages par défaut',
+  '恢复全部快捷键的默认按键和勾选状态？全局开关和填写的参数会保留。': 'Rétablir les touches et les cases cochées par défaut pour tous les raccourcis ? L’interrupteur général et les valeurs saisies seront conservés.',
+  '确认恢复': 'Rétablir',
+  '快捷键已保存': 'Raccourci enregistré',
+  '按下新的单键或组合键，再点保存。按 Esc 取消。': 'Appuyez sur une touche ou une combinaison, puis cliquez sur Enregistrer. Échap pour annuler.',
+  '保存': 'Enregistrer',
+  '正在准备…': 'Préparation…',
+  '请换一个按键': 'Choisissez une autre touche',
+  '这个按键已分配给「{name}」，请换一个。': 'Ce raccourci est déjà attribué à « {name} ». Choisissez-en un autre.',
   '{action}：已完成': '{action}\u00a0: terminé',
   '这些功能作用于游戏里当前选中的单位或整局游戏。输入框里的数值会记住，全局快捷键也用同一组数值。':
     'Ces actions portent sur l’unité sélectionnée dans le jeu ou sur toute la partie. Les valeurs saisies sont mémorisées et les raccourcis globaux utilisent les mêmes.',
@@ -31,6 +44,8 @@ const fr: Record<string, string> = {
   '把选中的目标单位变成你的。': 'Faire vôtre l’unité cible sélectionnée.',
   '删除单位': 'Supprimer l’unité',
   '秒杀选中单位': 'Tuer les unités sélectionnées',
+  '单位模型 ID': 'ID du modèle',
+  '更换单位模型': 'Changer de modèle',
   '秒杀该玩家全部单位': 'Tuer toutes les unités de ce joueur',
   '按住秒杀该玩家全部单位': 'Maintenir pour tuer toutes les unités de ce joueur',
 

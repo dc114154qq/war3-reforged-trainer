@@ -308,9 +308,16 @@ class AttackAdapter(LayoutProvider):
         else:
             host._append_unit_field(pm, fields, f"{key_prefix}_interval", f"{label_prefix}间隔/冷却", "f32", data + layout["legacy_interval"], "攻击", note=timing_note)
             host._append_unit_field(pm, fields, f"{key_prefix}_first_delay", f"{label_prefix}首次延时", "f32", data + layout["cooldown"], "攻击", note=timing_note)
-        host._append_unit_field(pm, fields, f"{key_prefix}_acquire_range", f"{label_prefix}主动攻击范围", "f32", data + layout["acquire_range"], "攻击", note=timing_note)
+        if current_24268 and getattr(host,'_game_session',None) is not None:
+            fields.append(field_type(key='attack1_acquire_range',label='主动攻击范围（索敌距离）',value_type='f32',value=0,address=0,category='攻击'))
+            fields.append(field_type(key='attack1_range',label='攻击1射程',value_type='f32',value=0,address=0,category='攻击'))
+            # The old projectile and buffer offsets alias acquisition and range.
+            fields.append(field_type(key='attack1_projectile_speed',label='攻击1投射物速度',value_type='f32',value=0,address=0,category='攻击'))
+            return
+        else:
+            host._append_unit_field(pm, fields, f"{key_prefix}_acquire_range", f"{label_prefix}主动攻击范围", "f32", data + layout["acquire_range"], "攻击", note=timing_note)
+            host._append_unit_field(pm, fields, f"{key_prefix}_range", f"{label_prefix}范围", "f32", data + layout["range"], "攻击", note=timing_note)
         host._append_unit_field(pm, fields, f"{key_prefix}_projectile_speed", f"{label_prefix}投射物速度", "f32", data + layout["projectile_speed"], "攻击", note=timing_note)
-        host._append_unit_field(pm, fields, f"{key_prefix}_range", f"{label_prefix}范围", "f32", data + layout["range"], "攻击", note=timing_note)
         host._append_unit_field(pm, fields, f"{key_prefix}_range_buffer", f"{label_prefix}范围缓冲", "f32", data + layout["range_buffer"], "攻击", note=timing_note)
 
 

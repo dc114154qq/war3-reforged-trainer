@@ -586,6 +586,13 @@ class FieldsFacade:
                 value="不可用", address=0, category="诊断", note=note,
             ))
 
+        if candidate.unit_type_id and needs('unit_model') and uses_indexed_backend(self) and getattr(self, '_game_session', None):
+            from war3_services.unit_type import model_field
+            try:
+                fields.append(model_field(self, candidate))
+            except Exception as exc:
+                note_optional_query_failure('unit_model', '单位模型 ID', exc)
+
         def append_native_real(
             key: str, label: str, value: float, address: int, category: str,
         ) -> None:
@@ -1020,20 +1027,36 @@ class FieldsFacade:
             _wrapper, data = attack
             current_24268 = bool(uses_indexed_backend(self))
             timing_24268 = None
-            if current_24268:
-                timing_24268 = self._attack_timing_24268_from_memory(pm, data)
+            if current_24268 and (requested is None or requested.intersection({'attack1_true_speed','attack1_effective_interval','attack1_speed_factor'})):
+                try:
+                    timing_24268 = self._attack_timing_24268_from_memory(pm, data)
+                except (RuntimeError,OSError,ValueError) as exc:
+                    note_optional_query_failure('attack_speed', '攻击1攻速', exc)
             self._append_attack_fields(
                 pm, fields, "attack1", "攻击1", data,
                 current_24268=current_24268,
                 timing_24268=timing_24268,
             )
+            native_weapons = current_24268 and getattr(self, '_game_session', None) is not None
+            if native_weapons:
+                from war3_services.unit_fields import secondary_fields
+                try:
+                    fields.extend(secondary_fields(self, candidate, data, requested))
+                except (RuntimeError, ValueError, OSError) as exc:
+                    note_optional_query_failure('attack2', '攻击2', exc)
             try:
                 attack2_data = data + current_profile().section("layouts")["attack"]["second_component"]
                 has_attack2 = pm.attack2 if native is not None else (
                     self._looks_like_vtable(pm.read_u64(attack2_data))
                     and pm.read_i32(attack2_data + _al["attack"]["identity_kind"]) == pm.read_i32(data + _al["attack"]["identity_kind"]))
                 if has_attack2:
-                    self._append_attack_fields(pm, fields, "attack2", "攻击2", attack2_data)
+                    extra = []
+                    self._append_attack_fields(pm, extra, 'attack2', '攻击2', attack2_data)
+                    if native_weapons:
+                        extra = [field for field in extra if field.key not in {
+                            'attack2_acquire_range','attack2_range','attack2_type','attack2_interval','attack2_first_delay',
+                            'attack2_projectile_speed','attack2_range_buffer'}]
+                    fields.extend(extra)
             except OSError:
                 pass
 
@@ -2429,17 +2452,21 @@ class FieldsFacade:
             raise ValueError("当前引擎实际攻速必须是 0.001 到 1000 的有限数值")
         components = self._selected_components(pm, candidate.owner_address)
         attack = components.get("attack")
-        if attack is None or field.key != "attack1_true_speed":
+        if attack is None or field.key not in ('attack1_true_speed','attack2_true_speed'):
             raise RuntimeError("当前单位没有经过校验的第一攻击组件")
         attack_data = attack[1]
-        if field.address != attack_data + _al["attack"]["cooldown"]:
+        weapon = int(field.key == 'attack2_true_speed')
+        address = attack_data if weapon else attack_data + _al['attack']['cooldown']
+        if field.address != address:
             raise RuntimeError("当前引擎实际攻速字段绑定的攻击组件已经变化，请重新读取")
-        result = self.attack_speed_24268(candidate, attack_data, target_aps, 0)
+        result = self.attack_speed_24268(candidate, attack_data, target_aps, weapon)
+        if result['weapon'] != weapon or result['rawcode'] != candidate.unit_type_id:
+            raise RuntimeError('攻速写入目标与读回不一致')
         actual = float(result["after_true_aps"])
         return replace(
             field,
             value=actual,
-            address=attack_data + _al["attack"]["cooldown"],
+            address=address,
             write_address=0,
             write_type="",
             native_write=True,
@@ -2487,6 +2514,11 @@ class FieldsFacade:
         # Type changes keep the object but invalidate its previously bound type.
         # Route this through the guarded type-code service before generic/native
         # field batching; never mix it with writes using the old field snapshot.
+        if any(spec.label in ('unit_model', '单位模型 ID') for spec in specs):
+            if len(specs) != 1 or not uses_indexed_backend(self):
+                raise ValueError('模型代码请单独读写')
+            from war3_services.unit_type import model_field
+            return [model_field(self, candidate, specs[0].value)]
         if any(spec.label in ('unit_type_code', '单位类型代码') for spec in specs):
             if len(specs) != 1:
                 raise ValueError('单位类型代码请单独写入，其他字段请重新读取后再修改')
@@ -2531,6 +2563,7 @@ class FieldsFacade:
                 # write. Check the entire request before submitting any setter.
                 supported = field.native_write and (
                     field.key in self.NATIVE_BASIC_FIELD_ARGUMENTS
+                    or field.key in ('attack1_true_speed','attack2_true_speed')
                     or (field.key in NATIVE_COMPONENT_FIELD_SPECS and all(field.native_component_identity))
                     or (live_engine_context and field.key in CURRENT_ENGINE_UNIT_STAT_FIELDS
                         and all(field.native_component_identity))
@@ -2589,7 +2622,7 @@ class FieldsFacade:
                 detail_key = field.key[len("stat3_"):]
                 actual = self.set_stat_detail_24268(detail_key, spec.value, candidate)
                 written[index] = replace(field, value=actual)
-            elif field.key == "attack1_true_speed":
+            elif field.key in ('attack1_true_speed','attack2_true_speed'):
                 written[index] = self._write_true_attack_speed_field(pm, candidate, field, spec.value)
             elif field.key == "intelligence_total":
                 written[index] = self._write_hero_intelligence_field(pm, candidate, field, spec.value)

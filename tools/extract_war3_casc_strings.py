@@ -51,7 +51,8 @@ def _config(game, key):
 class Storage:
     """Local CASC storage of the active build, with CDN fallback for absent files."""
 
-    def __init__(self, game, cache):
+    def __init__(self, game, cache, progress=None):
+        self.progress = progress
         lines = (game / '.build.info').read_text(encoding='utf-8').splitlines()
         head = [h.split('!')[0] for h in lines[0].split('|')]
         rows = [dict(zip(head, line.split('|'))) for line in lines[1:]]
@@ -134,9 +135,19 @@ class Storage:
             self._archives = {}
             self.cache.mkdir(parents=True, exist_ok=True)
             for archive in self.cdn['archives']:
+                if self.progress:
+                    self.progress(file=archive + '.index')
+                if len(archive) != 32 or not all(ch in '0123456789abcdef' for ch in archive):
+                    raise ValueError('Invalid archive key')
                 path = self.cache / (archive + '.index')
                 if not path.exists():
-                    path.write_bytes(self._download(archive, '.index'))
+                    data = self._download(archive, '.index')
+                    if len(data) < 28 or not data[-17]:
+                        raise ValueError('Invalid CDN index')
+                    import tempfile
+                    with tempfile.NamedTemporaryFile(dir=self.cache, delete=False) as pending:
+                        pending.write(data)
+                    Path(pending.name).replace(path)
                 data = path.read_bytes()
                 footer = data[-28:]
                 block, offset_bytes, size_bytes, key_bytes = footer[11] * 1024, footer[12], footer[13], footer[14]
@@ -169,8 +180,8 @@ class Storage:
         return data
 
 
-def extract(game, destination, locales, cache):
-    storage = Storage(game, cache)
+def extract(game, destination, locales, cache, *, progress=None):
+    storage = Storage(game, cache, progress)
     root = storage.root()
     build = storage.build['build-name'][0].removesuffix('-retail')
     index = destination / 'manifest.json'
@@ -189,8 +200,12 @@ def extract(game, destination, locales, cache):
         folder.mkdir(parents=True, exist_ok=True)
         files = manifest['locales'][locale] = {}
         for path, ckey in sorted({**tables, **strings}.items()):
+            if progress:
+                progress(file=locale + '/' + path.rsplit('/', 1)[-1])
             data = storage.read_ckey(ckey)
             name = path.rsplit(':', 1)[1].rsplit('/', 1)[-1]
+            if Path(name).name != name or ':' in name:
+                raise ValueError('Invalid table name')
             (folder / name).write_bytes(data)
             files[name] = {'path': path, 'sha256': hashlib.sha256(data).hexdigest(),
                            'source': 'local' if storage.is_local(storage.encoding[ckey]) else 'cdn'}

@@ -255,6 +255,7 @@ class WebStateViewPort:
         self._values["elephant_hero_level"] = ObservableVar("1")
         self._values["elephant_unit_scale"] = ObservableVar("1.0")
         self._values["elephant_unit_rawcode"] = ObservableVar("")
+        self._values["elephant_unit_model"] = ObservableVar("")
         self._values["elephant_item_rawcode"] = ObservableVar("ckng")
         self._values["elephant_ability_rawcode"] = ObservableVar("AOsh")
         self._values["elephant_ability_level"] = ObservableVar("1")

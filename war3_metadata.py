@@ -1,10 +1,10 @@
 """Product metadata, shared without loading UI or game backends."""
-APP_VERSION = "2.2.11"
+APP_VERSION = "2.2.12"
 APP_RELEASE_CHANNEL = "stable"
 GAME_BUILD = "3.0.0.24268"
 PRODUCT_READ_MODE = "normal"
 PRODUCT_EDITION_LABEL = "普通读取版"
-WIN10_COMPAT_REVISION = "2.2.11-i18n"
+WIN10_COMPAT_REVISION = "2.2.12-model-hotkeys"
 
 
 def trainer_window_title(language='zh'):

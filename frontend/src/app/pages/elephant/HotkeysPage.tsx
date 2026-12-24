@@ -1,6 +1,6 @@
 import { useViewState, choice } from '../../state/viewMemory'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { Button, Checkbox, Keycap, PillGroup, TextField, announce } from '../../../ds'
+import { Button, Checkbox, Dialog, Keycap, PillGroup, TextField, announce } from '../../../ds'
 import { api } from '../../../lib/api'
 import type { HotkeyItem } from '../../../lib/types'
 import { useCommandCard } from '../../state/commands'
@@ -28,6 +28,8 @@ export default function HotkeysPage() {
   const [category, setCategory] = useViewState<Category>('hotkeys.category', 'all', choice(CATEGORIES.map(c => c.value)))
   const [query, setQuery] = useViewState('hotkeys.query', '')
   const [artifacts, setArtifacts] = useState<string[]>([])
+  const [editing, setEditing] = useState<HotkeyItem | null>(null)
+  const [resetting, setResetting] = useState(false)
 
   const load = useCallback(async () => {
     try {
@@ -67,6 +69,13 @@ export default function HotkeysPage() {
     setHotkeys(list => list.map(x => (x.paramKey === h.paramKey ? { ...x, paramValue: value } : x)))
     try { await api.setHotkeyParameter(h.paramKey, value) } catch { /* reported by callApi */ }
   }
+
+  const resetHotkeys = () => run('reset', async () => {
+    const result = await api.restoreDefaultHotkeys()
+    setHotkeys(result.hotkeys)
+    setResetting(false)
+    announce(t('已恢复默认快捷键'))
+  })
 
   // Failures are thrown and shown by api.ts; only success needs saying here.
   const trigger = (h: HotkeyItem) => run(`fire-${h.name}`, async () => {
@@ -112,9 +121,11 @@ export default function HotkeysPage() {
         <Button size="sm" className={s.fire} disabled={!connected || pending[`fire-${h.name}`]} onClick={() => void trigger(h)}>{t('触发')}</Button>
       </div>
       <div className={s.cardBottom}>
-        <span className={s.keys} aria-label={h.key}>
+        <button type="button" className={s.keys} onClick={() => setEditing(h)}
+          aria-label={fill(t('更改 {name} 的快捷键'), { name: t(h.label) })} title={t('点击改键')}>
           {h.key.split('+').map((k, i) => <Keycap key={i}>{k}</Keycap>)}
-        </span>
+          <span className={s.edit}>{t('改键')}</span>
+        </button>
         {children}
       </div>
     </li>
@@ -144,7 +155,16 @@ export default function HotkeysPage() {
         <span className={s.spacer} />
         <Button size="sm" disabled={pending['all-on']} onClick={() => void setAll(true)}>{t('全选可用')}</Button>
         <Button size="sm" disabled={pending['all-off']} onClick={() => void setAll(false)}>{t('清空勾选')}</Button>
+        <Button size="sm" disabled={!hotkeys.length} onClick={() => setResetting(true)}>{t('恢复默认设置')}</Button>
       </div>
+
+      {editing && <KeyRecorder current={editing} hotkeys={hotkeys} onClose={() => setEditing(null)} onSaved={setHotkeys} />}
+      <Dialog open={resetting} onOpenChange={setResetting} surface="iron" title={t('恢复默认设置')}
+        description={t('恢复全部快捷键的默认按键和勾选状态？全局开关和填写的参数会保留。')}
+        actions={<>
+          <Button disabled={pending.reset} onClick={() => setResetting(false)}>{t('取消')}</Button>
+          <Button disabled={pending.reset} onClick={() => void resetHotkeys()}>{t('确认恢复')}</Button>
+        </>} />
 
       <div className={s.list} aria-label={t('全局快捷键')}>
         {visible.length === 0 && <p className={s.empty}>{hotkeys.length ? t('没有匹配的快捷键。') : t('正在读取快捷键…')}</p>}
@@ -184,6 +204,87 @@ export default function HotkeysPage() {
       </div>
     </div>
   )
+}
+
+const keyNames: Record<string, string> = {
+  ArrowLeft: 'Left', ArrowUp: 'Up', ArrowRight: 'Right', ArrowDown: 'Down',
+  NumpadMultiply: 'NumMul', NumpadAdd: 'NumAdd', NumpadSubtract: 'NumSub',
+  NumpadDecimal: 'NumDot', NumpadDivide: 'NumDiv', NumpadEnter: 'Enter',
+}
+
+const namedKeys = new Set([
+  'Space', 'PageUp', 'PageDown', 'Home', 'End', 'Insert', 'Delete', 'Backspace', 'Enter', 'Pause', 'CapsLock',
+  'Semicolon', 'Equal', 'Comma', 'Minus', 'Period', 'Slash', 'Backquote', 'BracketLeft', 'BracketRight', 'Backslash', 'Quote',
+])
+
+function keyCombination(event: KeyboardEvent) {
+  const code = event.code
+  const standardKey = /^(Key[A-Z]|Digit\d|Numpad\d|F([1-9]|1\d|2[0-4]))$/.test(code)
+  if (event.metaKey || !(standardKey || namedKeys.has(code) || keyNames[code])) return ''
+  const main = keyNames[code] ?? code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num')
+  return [event.ctrlKey && 'Ctrl', event.altKey && 'Alt', event.shiftKey && 'Shift', main].filter(Boolean).join('+')
+}
+
+function KeyRecorder({ current, hotkeys, onClose, onSaved }: {
+  current: HotkeyItem; hotkeys: HotkeyItem[]; onClose(): void; onSaved(items: HotkeyItem[]): void
+}) {
+  const t = useT()
+  const [ready, setReady] = useState(false)
+  const [draft, setDraft] = useState(current.key)
+  const [saving, setSaving] = useState(false)
+  const conflict = hotkeys.find(item => item.name !== current.name && item.key === draft)
+  const canSave = ready && !saving && !!draft && !conflict && draft !== current.key
+
+  useEffect(() => {
+    let closed = false
+    const capture = api.setHotkeyCapture(true)
+    void capture.then(() => { if (!closed) setReady(true) }).catch(onClose)
+    return () => {
+      closed = true
+      void capture.then(() => api.setHotkeyCapture(false)).catch(() => {})
+    }
+  }, [])
+
+  useEffect(() => {
+    const record = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' || event.key === 'Tab' || (event.key === 'Enter' && canSave)) return
+      event.stopImmediatePropagation()
+      event.preventDefault()
+      if (!ready || saving || event.repeat || ['Control', 'Alt', 'Shift', 'Meta'].includes(event.key)) return
+      setDraft(keyCombination(event))
+    }
+    const cancel = () => { if (!saving) onClose() }
+    window.addEventListener('keydown', record, true)
+    window.addEventListener('blur', cancel)
+    return () => {
+      window.removeEventListener('keydown', record, true)
+      window.removeEventListener('blur', cancel)
+    }
+  }, [ready, saving, onClose, canSave])
+
+  const save = async () => {
+    if (!canSave) return
+    setSaving(true)
+    try {
+      const result = await api.setHotkeyBinding(current.name, draft)
+      onSaved(result.hotkeys)
+      announce(t('快捷键已保存'))
+    } catch { /* reported by callApi */ }
+    finally { onClose() }
+  }
+
+  return <Dialog open surface="iron" onOpenChange={open => { if (!open && !saving) onClose() }}
+    title={fill(t('更改 {name} 的快捷键'), { name: t(current.label) })}
+    description={t('按下新的单键或组合键，再点保存。按 Esc 取消。')}
+    actions={<>
+      <Button disabled={!canSave} onClick={() => void save()}>{t('保存')}</Button>
+      <Button disabled={saving} onClick={onClose}>{t('取消')}</Button>
+    </>}>
+    <div className={s.record} aria-live="polite">
+      {!ready ? t('正在准备…') : draft ? draft.split('+').map(key => <Keycap key={key}>{key}</Keycap>) : t('请换一个按键')}
+    </div>
+    {conflict && <p className={s.off} role="alert">{fill(t('这个按键已分配给「{name}」，请换一个。'), { name: t(conflict.label) })}</p>}
+  </Dialog>
 }
 
 function ParamInput({ label, value, onCommit }: { label: string; value: string; onCommit(value: string): void }) {

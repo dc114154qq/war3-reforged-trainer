@@ -25,6 +25,32 @@ def type_code_field(code):
         note='区分大小写的 4 位单位代码，并非中文名称；填写当前地图中存在的代码。只改单个选中单位；不会立即更换模型，变身结束后的效果取决于技能和地图。')
 
 
+def model_field(host, candidate, value=None):
+    from war3_unit_field_protocol import SKIN_ID
+    target = 0
+    if value is not None:
+        if not isinstance(value, str) or not re.fullmatch('[A-Za-z0-9_]{4}', value.strip()):
+            raise ValueError('请输入四位单位或英雄 ID，注意大小写')
+        target = parse_code(value)
+    candidate, native = host._stat_target_24268(candidate)
+    engine = host._engine_instance_24268()
+    descriptor = ((SKIN_ID, 1, 0, target),)
+    grouped = getattr(host, '_grouped_unit_row', None)
+    if grouped and value is None:
+        rows = [grouped(descriptor, native)]
+    else:
+        rows = engine.unit_fields(descriptor, int(value is not None), native, candidate.unit_type_id)['rows']
+    if len(rows) != 1 or (rows[0]['unit'], rows[0]['rawcode']) != (native, candidate.unit_type_id):
+        raise RuntimeError('模型读回目标已变化，请重新读取')
+    actual, = rows[0]['fields']
+    if (actual['field_id'], actual['kind'], actual['weapon']) != (SKIN_ID, 1, 0) or (target and actual['value'] != target):
+        raise RuntimeError('模型代码读回不一致，请确认当前地图有这个单位')
+    return UnitMemoryField(key='unit_model', label='单位模型 ID', value_type='rawcode',
+        value=actual['value'] or candidate.unit_type_id, address=0, category='基础', native_write=True,
+        native_component_identity=(native, candidate.unit_type_id),
+        note='输入四位单位或英雄 ID，仅更换外观。战役重新创建英雄后可能需要再次应用。')
+
+
 def _write_bound_code(memory, registry, session, ref, owner, adapter, target, trace):
     """Follow classic SetUnitTypeId: write the runtime ID, preserve the skin ID."""
     addresses = adapter.type_code_addresses(ref.address.value)

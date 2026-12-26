@@ -57,6 +57,7 @@ _GROUPS = {
         ((917,), ('游戏未保留目标数值，已经核对原值仍在。', 'The game did not keep the requested value. The original value was verified.')),
         ((918,), ('游戏返回的数值和目标不符，也未能确认原值已恢复。请重新读取该字段。', 'The value did not match the request and restoration of the original value could not be verified. Read the field again.')),
         ((919,), ('当前单位的武器或单位身份未通过检查，未继续写入。请重新选择并读取单位。', 'The current weapon or unit identity failed validation. No further write was attempted. Reselect and reload the unit.')),
+        ((922,), ('修改器无法确认能单独修改攻击 2 射程，该项只读。', 'The trainer could not verify independent control of weapon 2 range. This field is read-only.')),
     ),
     'unit_field_hero_int': (
         ((920,), ('目标智力在保留当前加成的情况下无法达到。请提高目标总值，或先检查英雄的智力加成。', 'The requested intelligence cannot be reached while preserving current bonuses. Increase the requested total or check the hero’s bonuses.')),

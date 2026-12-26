@@ -179,6 +179,7 @@ export default function BatchPage() {
             ))}
           </div>
           {!visible.length && <p className={s.empty}>{t('没有匹配的字段。')}</p>}
+          {targets.attack2_range?.trim() && <Hint>{t('修改攻击 2 射程不会自动启用攻击 2。')}</Hint>}
           <Hint>{t('筛选只影响显示；隐藏字段中已填写的值也会提交。')}</Hint>
         </>)}
       </Section>

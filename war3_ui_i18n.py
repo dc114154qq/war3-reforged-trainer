@@ -1925,6 +1925,7 @@ _EN_TRANSLATIONS.update({
     '游戏会话已变化，请重新连接': 'The game session changed. Reconnect to the game.',
     '投射物速度由游戏提供，当前只读': 'Projectile speed reported by the game is read-only.',
     '攻击2射程': 'Attack 2 range',
+    '攻击 2 当前未启用。修改射程后，需等游戏启用攻击 2 才会生效。': 'Weapon 2 is disabled. Its new range applies when the game enables it.',
     '单位自动寻找目标的距离，两把武器共用': 'Both weapons share the distance at which the unit automatically finds targets.',
     '当前游戏未确认独立的第二武器射程字段，只读显示': 'Attack 2 range is read-only because the game did not return an independent range field.',
     '输入四位单位或英雄 ID，仅更换外观。战役重新创建英雄后可能需要再次应用。': 'Enter a four-character unit or hero ID to change appearance only. Reapply if a campaign recreates the hero.',

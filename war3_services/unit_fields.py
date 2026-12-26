@@ -2,7 +2,7 @@
 from dataclasses import replace
 import math
 from war3_game_session import selection_read_scope, session_scope
-from war3_unit_field_protocol import decoded_value, value_bits
+from war3_unit_field_protocol import decoded_value, value_bits, has_range_adjuster
 from war3_unit_fields import UNIT_FIELDS
 
 KINDS={'boolean':0,'integer':1,'real':2}
@@ -19,6 +19,9 @@ WEAPON_FIELDS={
 }
 SECOND_ENABLED=(int.from_bytes(b'uaen','big'),0,2,0)
 SECOND_RANGE=(int.from_bytes(b'ua2r','big'),2,2,0)
+SECOND_COOLDOWN=(int.from_bytes(b'ua1c','big'),2,2,0)
+INACTIVE_RANGE_NOTE='攻击 2 当前未启用。修改射程后，需等游戏启用攻击 2 才会生效。'
+RANGE_NOTE='写入后同时核对两把武器的射程'
 SPEED_KEYS={'attack2_interval','attack2_true_speed','attack2_speed_factor','attack2_effective_interval'}
 
 def secondary_fields(host,candidate,attack,requested):
@@ -28,16 +31,27 @@ def secondary_fields(host,candidate,attack,requested):
         return []
     source,native=host._stat_target_24268(candidate)
     engine=host._engine_instance_24268()
-    grouped=getattr(host,'_grouped_unit_row',None)
+    grouped = getattr(host, '_grouped_unit_row', None)
+    check_cooldown = has_range_adjuster(host._game_session.profile)
+    specs = (SECOND_ENABLED, SECOND_COOLDOWN) if check_cooldown else (SECOND_ENABLED,)
     if grouped:
-        row=grouped((SECOND_ENABLED,),native)
+        row = grouped(specs, native)
     else:
-        row,=engine.unit_fields((SECOND_ENABLED,),target_unit=native,rawcode=source.unit_type_id)['rows']
-    enabled,=row['fields']
-    if (row['unit'],row['rawcode'])!=(native,source.unit_type_id) or (enabled['field_id'],enabled['kind'],enabled['weapon'])!=SECOND_ENABLED[:3]:
+        row, = engine.unit_fields(specs, target_unit=native, rawcode=source.unit_type_id)['rows']
+    values = row['fields']
+    if ((row['unit'], row['rawcode']) != (native, source.unit_type_id)
+            or len(values) != len(specs) or any(
+                (value['field_id'], value['kind'], value['weapon']) != spec[:3]
+                for spec, value in zip(specs, values))):
         raise RuntimeError('第二武器启用状态与读取目标不一致')
-    if not enabled['value']:
-        return []
+    if not values[0]['value']:
+        # A disabled weapon may still be configured, e.g. a unit's other form.
+        if not check_cooldown or (requested is not None and 'attack2_range' not in requested):
+            return []
+        cooldown = values[1]['value']
+        if not math.isfinite(cooldown) or cooldown <= 0:
+            return []
+        return [UnitMemoryField('attack2_range','攻击2射程','f32',0,0,'攻击',note=INACTIVE_RANGE_NOTE)]
     identity=(native,source.unit_type_id)
     fields=[]
     for key,label,kind in [('attack2_range','攻击2射程','f32'),('attack2_type','攻击2种类','i32'),
@@ -121,6 +135,7 @@ def replace_weapon_fields(host,candidate,fields):
                 note='投射物速度由游戏提供，当前只读'
             if field.key=='attack2_range':
                 writable=secondary_range_available(host,native,candidate.unit_type_id,replacements[field.key])
+                note=field.note or RANGE_NOTE
                 if not writable:
                     note='当前游戏未确认独立的第二武器射程字段，只读显示'
             updated.append(replace(field,value=replacements[field.key],address=0,write_address=0,write_type='',
@@ -160,11 +175,17 @@ def set_weapon_range(host,candidate,field,value):
     if native!=actual_native or expected!=candidate.unit_type_id:raise RuntimeError('武器范围目标已变化，请重新读取')
     weapon=WEAPON_FIELDS[field.key][2]
     engine=host._engine_instance_24268()
-    result=write_range_verified(engine,native,expected,weapon,bits)
+    ref=None
+    if weapon==2 and has_range_adjuster(host._game_session.profile):
+        ref,=host._capture_unit_refs_24268((candidate,))
+    result=write_range_verified(engine,native,expected,weapon,bits,ref=ref)
     return replace(field,value=result)
 
 def secondary_range_available(host,native,rawcode,value):
-    if not value or value<0:return False
+    if value is None or not math.isfinite(value) or value<0:return False
+    session=getattr(host,'_game_session',None)
+    if has_range_adjuster(getattr(session,'profile',None)):return True
+    if value==0:return False
     try:
         grouped=getattr(host,'_grouped_unit_row',None)
         if grouped:
@@ -177,13 +198,17 @@ def secondary_range_available(host,native,rawcode,value):
     except (RuntimeError,ValueError,OSError):
         return False
 
-def write_range_verified(engine,native,rawcode,weapon,bits):
+def write_range_verified(engine,native,rawcode,weapon,bits,*,ref=None):
     target=decoded_value(2,bits)
     if weapon not in (0,1,2) or not 0<=target<=1000000:
         raise ValueError('攻击范围必须在 0 到 1000000 之间')
     key='attack1_acquire_range' if weapon==0 else f'attack{weapon}_range'
     descriptor=WEAPON_FIELDS[key]
-    result=engine.unit_fields(((*descriptor[:3],bits),),1,native,rawcode)
+    kwargs={}
+    if weapon==2 and has_range_adjuster(getattr(getattr(engine,'session',None),'profile',None)):
+        if ref is None:raise RuntimeError('武器范围目标已变化，请重新读取')
+        kwargs['range_ref']=ref
+    result=engine.unit_fields(((*descriptor[:3],bits),),1,native,rawcode,**kwargs)
     row,=result['rows']
     if (row['unit'],row['rawcode'])!=(native,rawcode):
         raise RuntimeError('武器范围目标已变化，请重新读取')
@@ -232,8 +257,10 @@ class UnitFieldsService:
                         row.update(value=None,writable=False,note='游戏返回非有限实数，未开放写入')
                     else:row['value']=actual
             secondary=next(row for row in rows if row['key']=='ua1r:2')
-            if secondary_range_available(self.host,native.value,ref.rawcode,secondary['value']):
-                secondary.update(writable=True,note='写入后同时核对两把武器的射程')
+            enabled=next(row for row in rows if row['key']=='uaen:2')['value']
+            cooldown=next(row for row in rows if row['key']=='ua1c:2')['value']
+            if (enabled or (cooldown or 0)>0) and secondary_range_available(self.host,native.value,ref.rawcode,secondary['value']):
+                secondary.update(writable=True,note=RANGE_NOTE if enabled else INACTIVE_RANGE_NOTE)
             self.secondary_writable=secondary['writable']
             if intelligence:
                 result=engine.unit_field_hero_int(tuple((int.from_bytes(r['code'].encode(),'big'),1,0,0) for r in intelligence),
@@ -278,7 +305,7 @@ class UnitFieldsService:
                 if len(values)!=1 or (values[0]['field_id'],values[0]['kind'],values[0]['weapon'])!=(int.from_bytes(row['code'].encode(),'big'),1,0) or values[0]['value']!=bits:
                     raise RuntimeError('智力字段写入后读回与目标不符')
                 actual=values[0]['value']
-            elif row['code'] in ('ua1r','uacq'):actual=write_range_verified(engine,native,ref.rawcode,row['weapon'],bits)
+            elif row['code'] in ('ua1r','uacq'):actual=write_range_verified(engine,native,ref.rawcode,row['weapon'],bits,ref=ref)
             elif row['code']=='ua1t':actual=write_attack_type_verified(engine,native,ref.rawcode,row['weapon'],bits)
             else:
                 result=engine.unit_fields(((int.from_bytes(row['code'].encode(),'big'),KINDS[row['kind']],row['weapon'],bits),),1,native,ref.rawcode)

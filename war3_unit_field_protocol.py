@@ -6,8 +6,16 @@ from war3_selection_protocol import (SIGNATURES as SELECTION_SIGNATURES,
 MAX_FIELDS=32
 SKIN_ID=int.from_bytes(b'skin','big')
 SKIN_SIGNATURES={1:('BlzGetUnitSkin','(Hunit;)I'),7:('BlzSetUnitSkin','(Hunit;I)V')}
-HEADER,FIELDS,STATUS,BEFORE,AFTER,WORK_SIZE=584,616,1128,1224,4296,7368
-ABI=struct.pack('<3I',0x24268084,216,WORK_SIZE)
+HEADER,FIELDS,STATUS,BEFORE,AFTER,RANGE_BINDING,WORK_SIZE=584,616,1128,1224,4296,7368,7400
+ABI=struct.pack('<3I',0x24268085,216,WORK_SIZE)
+SECONDARY_RANGE = (int.from_bytes(b'ua1r', 'big'), 2, 2)
+
+def has_range_adjuster(profile):
+    return (profile is not None and profile.selection_report()['mode'] == 'exact'
+            and profile.id == 'war3-3.0.1.24371-r2'
+            and profile.fingerprint == (34404, 1792442231, 236904448))
+
+
 SIGNATURES=tuple((f'Blz{verb}Unit{weapon}{kind}Field',f'(Hunit;Hunit{weapon.lower()}{kind.lower()}field;'+('I' if weapon else '')+(value if verb=='Set' else '')+')'+('B' if verb=='Set' else value))
     for verb in ('Get','Set') for weapon in ('','Weapon') for kind,value in (('Boolean','B'),('Integer','I'),('Real','R')))
 
@@ -50,7 +58,7 @@ def field_signatures(fields):
         return SKIN_SIGNATURES
     return SIGNATURES
 
-def build_work(entries,tls,fields,action=0,target_unit=0,rawcode=0):
+def build_work(entries,tls,fields,action=0,target_unit=0,rawcode=0,*,range_binding=None):
     fields=tuple(descriptor(row) for row in fields)
     if type(action) is not int or action not in (0,1) or not 1<=len(fields)<=32:raise ValueError('单位字段动作或数量无效')
     if type(target_unit) is not int or not 0<=target_unit<=0xffffffffffffffff or type(rawcode) is not int or not 0<=rawcode<=0xffffffff:raise ValueError('单位字段目标身份无效')
@@ -63,7 +71,11 @@ def build_work(entries,tls,fields,action=0,target_unit=0,rawcode=0):
     result=bytearray(build_selection(entries));result.extend(struct.pack('<13Q',*pointers,tls))
     result.extend(struct.pack('<Q6I',target_unit,rawcode,action,len(fields),0,0,0))
     for row in fields:result.extend(struct.pack('<4I',*row))
-    result.extend(bytes(WORK_SIZE-len(result)));validate_work(bytes(result));return bytes(result)
+    result.extend(bytes(WORK_SIZE-len(result)))
+    if range_binding is not None:
+        struct.pack_into('<4Q', result, RANGE_BINDING, *range_binding)
+    validate_work(bytes(result))
+    return bytes(result)
 
 def validate_work(payload):
     if len(payload)!=WORK_SIZE:raise ValueError('单位字段协议长度不符')
@@ -76,7 +88,12 @@ def validate_work(payload):
     if len({row[:3] for row in rows})!=count:raise ValueError('单位字段重复')
     for i in handler_indices(rows,action):
         if not 0x10000<=handlers[i]<0x800000000000:raise ValueError('单位字段函数指针无效')
-    if any(payload[FIELDS+count*16:]):raise ValueError('单位字段输出必须清零')
+    if any(payload[FIELDS+count*16:RANGE_BINDING]):raise ValueError('单位字段输出必须清零')
+    base, obj, handle, attack = struct.unpack_from('<4Q', payload, RANGE_BINDING)
+    if base or obj or handle or attack:
+        if not action or rows[0][:3] != SECONDARY_RANGE or not handle or any(
+                not 0x10000 <= ptr < 0x800000000000 or ptr % 8 for ptr in (base, obj, attack)):
+            raise ValueError('单位字段请求头无效')
 
 def decode_work(payload,expected_count):
     if len(payload)!=WORK_SIZE:raise ValueError('单位字段读回长度不符')
@@ -84,6 +101,7 @@ def decode_work(payload,expected_count):
     unit,rawcode,action,count,completed,error,changed=struct.unpack_from('<Q6I',payload,HEADER)
     if error:
         messages={910:'请求无效',911:'字段描述无效',912:'选中单位读取或临时组清理失败',913:'目标身份已变化，请重新读取',914:'目标已不在当前选择中，请重新读取',915:'游戏返回了无效实数，未写入',916:'游戏拒绝修改此字段，原值已确认保留',917:'游戏读回与目标不符，本次已恢复原值',918:'读回不符且恢复未确认，请查看日志',919:'运行时武器或完整单位身份无效，未继续写入'}
+        messages[922]='当前游戏未确认独立的第二武器射程字段，只读显示'
         raise ValueError('单位字段：'+messages.get(error,f'操作失败（{error}）'))
     if not 1<=count<=32 or completed!=expected_count:raise ValueError('单位字段未完整处理当前选择')
     descriptors=[struct.unpack_from('<4I',payload,FIELDS+i*16) for i in range(count)];rows=[]

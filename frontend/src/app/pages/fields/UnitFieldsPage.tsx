@@ -97,7 +97,7 @@ export default function UnitFieldsPage() {
         <Checkbox label={t('只看可修改字段')} checked={writableOnly} onChange={e => setWritableOnly(e.target.checked)} />
         <span className={s.summary}>{visible.length} / {all.length}</span>
       </div>
-      <p className={s.detail}>{t('选中单位后读取，修改数值后移出鼠标或按回车写入。游戏拒绝的字段会提示具体原因；文本及攻击 2 射程暂为只读。')}</p>
+      <p className={s.detail}>{t('选中单位后读取，修改数值后移出鼠标或按回车写入。修改攻击 2 射程不会自动启用攻击 2。')}</p>
       {feedback && <div className={s.feedback}><Status tone={feedback.error ? 'error' : 'info'}>{feedback.text}</Status></div>}
       <FieldTable label={t('单位字段')} rows={rows} grouped={!category && !q}
         selectedId={selectedId} onSelect={setSelectedId} editingId={editingId} onEditingChange={setEditingId}

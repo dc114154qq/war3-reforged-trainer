@@ -310,7 +310,8 @@ class _BatchWeaponWriter:
         if type_field:
             actual=write_attack_type_verified(engine,native.value,unit.ref.rawcode,
                 1 if field.key=='attack1_type' else 2,bits)
-        else:actual=write_range_verified(engine,native.value,unit.ref.rawcode,WEAPON_FIELDS[field.key][2],bits)
+        else:
+            actual=write_range_verified(engine,native.value,unit.ref.rawcode,WEAPON_FIELDS[field.key][2],bits,ref=unit.ref)
         self.session.resolve(self.memory,registry,unit.ref)
         return replace(field,value=actual,native_component_identity=(native.value,unit.ref.rawcode))
 

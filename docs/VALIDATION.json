@@ -1,15 +1,15 @@
 {
   "version": "2.2.12",
-  "exe_sha256": "02600df5942d639fe2bab7d7ea57bb1160765920a7e73096a49b38b2fa70b06a",
-  "production_inputs": 610,
+  "exe_sha256": "9c4a8e4fe5382e00751ee69cdd77096efb4b08517a27791a4fb8190c1a8d54a5",
+  "production_inputs": 640,
   "packaged_modules": 206,
   "native_dlls_sha256": {
-    "tools\\war3_bridge_24268.dll": "3033D63EC556E7C80D08A0C05EC25CCFC47347171AA965E1FC15A691B651E917",
+    "tools\\war3_bridge_24268.dll": "19BFC2EF684F94519D310B1D1CA393FBECE015BBD0360E18B704719E090DF1C9",
     "tools\\war3_mpq.dll": "6CD644F3C091C2FFF6430CBF612DBBF6657D8508941FBA2E925CAADFA7A04DA6",
     "tools\\war3_speed_clock.dll": "91FB4F87344EBA12EB21759EF426437601EFB93C256F6F82ADB22B92BCC2685E",
     "tools\\war3_talent_icon_display.dll": "54C0EDD2D639EB4AFD203D5A4222F13814A3ABD27BD694AACBA52545586DE386"
   },
-  "regression_tests": 1178,
+  "regression_tests": 1186,
   "hotkey_controls": 70,
   "catalog_ui": {
     "item": [
@@ -56,12 +56,12 @@
   "live_gameplay_tested": true,
   "live_build": "3.0.1.24371",
   "live_checks": [
-    "hero and footman skin readback and restore",
-    "acquisition and first range single and batch",
-    "Peon secondary speed single and batch via local player group"
+    "secondary range readback and restore via single, batch and unit field editor",
+    "20 units compared, only requested secondary ranges changed",
+    "packaged desktop reported 7 of 20 with secondary range"
   ],
-  "secondary_range_24371": "read only",
+  "secondary_range_24371": "independent write, weapon disabled in live selection",
+  "combat_distance_verified": false,
   "projectile_speed": "read only",
-  "dual_weapon_primary_range_restored": true,
   "campaign_transition_tested": false
 }

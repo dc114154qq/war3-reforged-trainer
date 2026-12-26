@@ -5,9 +5,10 @@ typedef struct UnitFieldWork {
     uint64_t target_unit;
     uint32_t rawcode,action,count,completed,error,changed;UnitFieldSpec fields[32];
     uint32_t statuses[24],before[24*32],after[24*32];
+    uint64_t base, object, full_handle, attack;
 } UnitFieldWork;
-_Static_assert(sizeof(UnitFieldWork)==7368,"UnitFieldWork ABI");
-__declspec(dllexport) const uint32_t unit_field_abi[3]={0x24268084u,216u,7368u};
+_Static_assert(sizeof(UnitFieldWork)==7400,"UnitFieldWork ABI");
+__declspec(dllexport) const uint32_t unit_field_abi[3]={0x24268085u,216u,sizeof(UnitFieldWork)};
 static uint32_t UnitFieldRead(UnitFieldWork *w,uint64_t unit,UnitFieldSpec *f) {
     if(f->id==0x736b696eu)return ((uint32_t (*)(uint64_t))w->handlers[1])(unit);
     uintptr_t h=w->handlers[f->kind+(f->weapon?3u:0u)];uint64_t r;
@@ -15,7 +16,84 @@ static uint32_t UnitFieldRead(UnitFieldWork *w,uint64_t unit,UnitFieldSpec *f) {
     else r=((uint64_t (*)(uint64_t,uint32_t))h)(unit,f->id);
     return f->kind==0u?(uint32_t)(uint8_t)r:(uint32_t)r;
 }
+typedef union RangeValue { uint32_t bits; float real; } RangeValue;
+typedef void (*RangeAdjuster)(void *, float *, uint32_t);
+typedef uint64_t (*RangeResolver)(uint64_t);
+#ifdef BRIDGE_TEST
+__declspec(dllexport) RangeAdjuster range_test_adjust;
+__declspec(dllexport) RangeResolver range_test_resolve;
+#endif
+
+static int RangeObjectMatches(UnitFieldWork *w, uint64_t unit) {
+    if (!w->base || !w->object || !w->full_handle || !w->attack ||
+        bridge_profile.unit_attack != 0x778u) return 0;
+#ifdef BRIDGE_TEST
+    RangeResolver resolve = range_test_resolve;
+    if (!resolve || !range_test_adjust) return 0;
+#else
+    /* Only the exact 24371 adapter binds this route. Verify the live
+       registered getter and setter before using the matching game routines. */
+    if (w->handlers[5] != w->base + 0xd16d80u || w->handlers[11] != w->base + 0xd660a0u) return 0;
+    RangeResolver resolve = (RangeResolver)(w->base + 0x926680u);
+#endif
+    uint64_t owner = BridgeProfileResolveOwner(w->base, w->full_handle, 1);
+    return owner && *(uint64_t *)(owner + bridge_profile.owner_data) == w->object &&
+           resolve(unit) == w->object &&
+           *(uint64_t *)(w->object + bridge_profile.object_handle) == w->full_handle &&
+           *(uint32_t *)(w->object + bridge_profile.object_rawcode) == w->rawcode &&
+           *(uint64_t *)(w->object + bridge_profile.unit_attack) == w->attack;
+}
+
+static int RangePair(UnitFieldWork *w, uint64_t unit, RangeValue pair[2]) {
+    if (!RangeObjectMatches(w, unit)) return 0;
+    for (uint32_t i = 0; i < 2; ++i) {
+        UnitFieldSpec spec = {0x75613172u, 2, i + 1, 0};
+        pair[i].bits = UnitFieldRead(w, unit, &spec);
+        /* A temporary range override can mask the underlying weapon value. */
+        if ((pair[i].bits & 0x7f800000u) == 0x7f800000u ||
+            pair[i].bits != *(uint32_t *)(w->attack + 0x3c0u + i * 16u)) return 0;
+    }
+    return 1;
+}
+
+static uint8_t AdjustSecondaryRange(UnitFieldWork *w, uint64_t unit, uint32_t bits) {
+    RangeValue before[2], current[2], target = {.bits = bits};
+    if (!RangePair(w, unit, before) || target.real < 0 || target.real > 1000000.0f) {
+        w->error = 919;
+        return 0;
+    }
+    if (before[1].bits == bits) return 1;
+#ifdef BRIDGE_TEST
+    RangeAdjuster adjust = range_test_adjust;
+#else
+    RangeAdjuster adjust = (RangeAdjuster)(w->base + 0x524ed0u);
+#endif
+    /* This routine takes a bit mask and a delta. The public wrapper only
+       accepts indices 0 and 1, so it cannot pass the second weapon mask. */
+    float delta = target.real - before[1].real;
+    if (before[1].real + delta != target.real) {
+        w->error = 917;
+        return 0;
+    }
+    adjust((void *)w->attack, &delta, 2u);
+    w->error = 918;
+    if (!RangePair(w, unit, current)) return 0;
+    if (current[0].bits == before[0].bits && current[1].bits == bits) {
+        w->error = 0;
+        return 1;
+    }
+    for (uint32_t i = 0; i < 2; ++i) {
+        if (current[i].bits == before[i].bits) continue;
+        delta = before[i].real - current[i].real;
+        adjust((void *)w->attack, &delta, 1u << i);
+        if (!RangePair(w, unit, current)) return 0;
+    }
+    if (current[0].bits == before[0].bits && current[1].bits == before[1].bits) w->error = 917;
+    return 0;
+}
+
 static uint8_t UnitRangeWrite(UnitFieldWork *w,uint64_t unit,uint32_t weapon,uint32_t bits) {
+    if (weapon == 2u && w->base) return AdjustSecondaryRange(w, unit, bits);
     UnitFieldSpec primary={0x75613172u,2,1,0}, secondary={0x75613172u,2,2,0}, alternate={0x75613272u,2,2,0};
     uint8_t (*set)(uint64_t,uint32_t,int32_t,float *)=(void *)w->handlers[11];
     union {uint32_t bits;float real;} first,second,value,restore,actual,other;
@@ -23,7 +101,10 @@ static uint8_t UnitRangeWrite(UnitFieldWork *w,uint64_t unit,uint32_t weapon,uin
     second.bits=UnitFieldRead(w,unit,&secondary);
     value.bits=bits;
     if((first.bits&0x7f800000u)==0x7f800000u || (second.bits&0x7f800000u)==0x7f800000u)return 0;
-    if(weapon==2u && (second.real<=0 || UnitFieldRead(w,unit,&alternate)!=second.bits))return 0;
+    if(weapon==2u && (second.real<=0 || UnitFieldRead(w,unit,&alternate)!=second.bits)){
+        w->error=922;
+        return 0;
+    }
     if((weapon==1u?first.bits:second.bits)==bits)return 1;
     if(weapon==1u)value.real=value.real-first.real+second.real;
     uint8_t accepted=set(unit,weapon==1u?primary.id:alternate.id,1,&value.real);

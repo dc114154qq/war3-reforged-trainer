@@ -8,7 +8,7 @@ typedef struct UnitFieldHeroIntTrace {
     int32_t base_corrected,total_corrected;
 } UnitFieldHeroIntTrace;
 _Static_assert(sizeof(UnitFieldHeroIntTrace)==72,"UnitFieldHeroIntTrace ABI");
-__declspec(dllexport) const uint32_t unit_field_hero_int_abi[3]={0x24268090u,216u,7368u};
+__declspec(dllexport) const uint32_t unit_field_hero_int_abi[3]={0x24268090u,216u,sizeof(UnitFieldWork)};
 static int UnitFieldHeroIntId(uint32_t id) {
     return id==0x75696e63u || id==0x75696e6du || id==0x75696e62u;
 }

@@ -20,13 +20,33 @@ class UnitsService:
         return self._execute('unit_field_hero_int',names,builder,decoder,
             dict(fields=fields,action=action,target_unit=target_unit,rawcode=rawcode,compatibility='3.0.1.24342'))
 
-    def unit_fields(self,fields,action=0,target_unit=0,rawcode=0):
-        from war3_unit_field_protocol import field_signatures,build_work,decode_work,handler_indices
+    def unit_fields(self,fields,action=0,target_unit=0,rawcode=0,*,range_ref=None):
+        from war3_unit_field_protocol import (field_signatures, build_work, decode_work,
+                                              handler_indices, has_range_adjuster, SECONDARY_RANGE)
         fields=tuple(fields)
         FIELD_SIGNATURES=field_signatures(fields)
         names=tuple(n for n,_ in SIGNATURES)+tuple(FIELD_SIGNATURES[i][0] for i in sorted(handler_indices(fields,action)))
-        return self._execute('unit_field',names,lambda entries,tls:build_work(entries,tls,fields,action,target_unit,rawcode),
-            decode_work,dict(fields=fields,action=action,target_unit=target_unit,rawcode=rawcode))
+
+        def builder(entries, tls):
+            binding = None
+            if range_ref is not None:
+                from war3_game_session import UnitRef
+                if (type(range_ref) is not UnitRef or range_ref.rawcode != rawcode
+                        or not action or len(fields) != 1 or fields[0][:3] != SECONDARY_RANGE):
+                    raise ValueError('武器范围目标已变化，请重新读取')
+                with self.memory_factory(self.pid) as memory:
+                    registry, _, _ = self.session.prepare(memory)
+                    self.session.resolve(memory, registry, range_ref)
+                    profile = self.session.profile
+                    if not has_range_adjuster(profile):
+                        raise RuntimeError('游戏会话已变化，请重新读取')
+                    obj = range_ref.address.value
+                    attack = memory.read_u64(obj + profile.bridge_layout['unit_attack'])
+                    binding = (registry.base, obj, range_ref.handle.value, attack)
+            return build_work(entries, tls, fields, action, target_unit, rawcode, range_binding=binding)
+
+        return self._execute('unit_field', names, builder, decode_work,
+            dict(fields=fields,action=action,target_unit=target_unit,rawcode=rawcode))
 
     def clone_state(self, *, expected_sources, **options):
         from war3_clone_state_protocol import SIGNATURES as STATE_SIGNATURES, build_work, decode_work

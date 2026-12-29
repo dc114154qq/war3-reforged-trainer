@@ -78,6 +78,14 @@ class NativeFacade:
     def _write_unit_stat_field_24268(
         self, candidate: UnitCandidate, field: UnitMemoryField, value: int | float | str,
     ) -> UnitMemoryField:
+        if field.key == 'attack2_interval':
+            from war3_services.unit_fields import write_secondary_cooldown
+            from war3_unit_field_protocol import value_bits
+            source, native = self._stat_target_24268(candidate)
+            if (native, source.unit_type_id) != field.native_component_identity:
+                raise RuntimeError('攻击2目标已变化，请重新读取')
+            actual = write_secondary_cooldown(self._engine_instance_24268(), native, source.unit_type_id, value_bits(2, value))
+            return replace(field, value=actual)
         if field.key in ('attack1_type','attack2_type'):
             from war3_services.unit_fields import set_attack_type
             return set_attack_type(self,candidate,field,value)

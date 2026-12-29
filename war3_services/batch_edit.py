@@ -386,6 +386,8 @@ class BatchEditService:
             raise ValueError("请至少勾选一个批量单位")
         if not targets:
             raise ValueError("请至少填写一个批量字段目标值")
+        if 'attack2_interval' in targets and 'attack2_true_speed' in targets:
+            raise ValueError('攻击 2 基础冷却和实际攻速会互相覆盖，请只填写一项')
         if any(unit not in snapshot.units for unit in units):
             raise ValueError("批量单位不属于本次读取，请重新读取")
         if len({unit.identity for unit in units}) != len(units):

@@ -7,8 +7,9 @@ MAX_FIELDS=32
 SKIN_ID=int.from_bytes(b'skin','big')
 SKIN_SIGNATURES={1:('BlzGetUnitSkin','(Hunit;)I'),7:('BlzSetUnitSkin','(Hunit;I)V')}
 HEADER,FIELDS,STATUS,BEFORE,AFTER,RANGE_BINDING,WORK_SIZE=584,616,1128,1224,4296,7368,7400
-ABI=struct.pack('<3I',0x24268085,216,WORK_SIZE)
+ABI=struct.pack('<3I',0x24268086,216,WORK_SIZE)
 SECONDARY_RANGE = (int.from_bytes(b'ua1r', 'big'), 2, 2)
+SECONDARY_COOLDOWN = (int.from_bytes(b'ua1c', 'big'), 2, 2)
 
 def has_range_adjuster(profile):
     return (profile is not None and profile.selection_report()['mode'] == 'exact'
@@ -52,6 +53,11 @@ def handler_indices(fields,action):
     return gets|{i+6 for i in gets} if action else gets
 
 def field_signatures(fields):
+    if len(fields) == 1 and tuple(fields[0][:3]) == SECONDARY_COOLDOWN:
+        # Read ua1c as usual but use the dedicated cooldown setter. The
+        # generic weapon-real setter can also change range on 24371.
+        from war3_attack_speed_protocol import SIGNATURES as speed_signatures
+        return {5: SIGNATURES[5], 11: speed_signatures[1]}
     if any(row[0]==SKIN_ID for row in fields):
         if len(fields)!=1 or tuple(fields[0][1:3])!=(1,0):
             raise ValueError('模型代码请单独读写')

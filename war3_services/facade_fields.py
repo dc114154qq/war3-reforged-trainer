@@ -1150,6 +1150,8 @@ class FieldsFacade:
                         fields[index] = replace(field, write_address=0, write_type="", extra_writes=(), native_write=True,
                                                 native_component_identity=identity)
                     continue
+                if field.key == 'attack2_interval' and field.native_write:
+                    continue
                 spec = NATIVE_COMPONENT_FIELD_SPECS.get(field.key)
                 if spec is None or not field.writable:
                     continue

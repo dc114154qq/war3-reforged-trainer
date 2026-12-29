@@ -2,7 +2,7 @@
 from dataclasses import replace
 import math
 from war3_game_session import selection_read_scope, session_scope
-from war3_unit_field_protocol import decoded_value, value_bits, has_range_adjuster
+from war3_unit_field_protocol import SECONDARY_COOLDOWN, decoded_value, value_bits, has_range_adjuster
 from war3_unit_fields import UNIT_FIELDS
 
 KINDS={'boolean':0,'integer':1,'real':2}
@@ -19,21 +19,22 @@ WEAPON_FIELDS={
 }
 SECOND_ENABLED=(int.from_bytes(b'uaen','big'),0,2,0)
 SECOND_RANGE=(int.from_bytes(b'ua2r','big'),2,2,0)
-SECOND_COOLDOWN=(int.from_bytes(b'ua1c','big'),2,2,0)
+SECOND_COOLDOWN=(*SECONDARY_COOLDOWN,0)
+COOLDOWN_NOTE='攻击 2 的基础冷却，单位为秒。数值越小，攻击越快。'
+INACTIVE_COOLDOWN_NOTE='攻击 2 当前未启用。可修改基础冷却（秒），不会自动启用攻击 2。'
 INACTIVE_RANGE_NOTE='攻击 2 当前未启用。修改射程后，需等游戏启用攻击 2 才会生效。'
 RANGE_NOTE='写入后同时核对两把武器的射程'
-SPEED_KEYS={'attack2_interval','attack2_true_speed','attack2_speed_factor','attack2_effective_interval'}
+SPEED_KEYS={'attack2_true_speed','attack2_speed_factor','attack2_effective_interval'}
 
 def secondary_fields(host,candidate,attack,requested):
     from war3_contracts import UnitMemoryField
-    keys={'attack2_range','attack2_type','attack2_projectile_speed'} | SPEED_KEYS
+    keys={'attack2_range','attack2_type','attack2_projectile_speed','attack2_interval'} | SPEED_KEYS
     if requested is not None and not keys.intersection(requested):
         return []
     source,native=host._stat_target_24268(candidate)
     engine=host._engine_instance_24268()
     grouped = getattr(host, '_grouped_unit_row', None)
-    check_cooldown = has_range_adjuster(host._game_session.profile)
-    specs = (SECOND_ENABLED, SECOND_COOLDOWN) if check_cooldown else (SECOND_ENABLED,)
+    specs = (SECOND_ENABLED, SECOND_COOLDOWN)
     if grouped:
         row = grouped(specs, native)
     else:
@@ -44,16 +45,20 @@ def secondary_fields(host,candidate,attack,requested):
                 (value['field_id'], value['kind'], value['weapon']) != spec[:3]
                 for spec, value in zip(specs, values))):
         raise RuntimeError('第二武器启用状态与读取目标不一致')
-    if not values[0]['value']:
-        # A disabled weapon may still be configured, e.g. a unit's other form.
-        if not check_cooldown or (requested is not None and 'attack2_range' not in requested):
-            return []
-        cooldown = values[1]['value']
-        if not math.isfinite(cooldown) or cooldown <= 0:
-            return []
-        return [UnitMemoryField('attack2_range','攻击2射程','f32',0,0,'攻击',note=INACTIVE_RANGE_NOTE)]
     identity=(native,source.unit_type_id)
     fields=[]
+    enabled = values[0]['value']
+    cooldown = values[1]['value']
+    configured = math.isfinite(cooldown) and cooldown > 0
+    if configured and (requested is None or 'attack2_interval' in requested):
+        fields.append(UnitMemoryField('attack2_interval', '攻击2基础间隔/冷却', 'f32', cooldown, 0, '攻击',
+            native_write=True, native_component_identity=identity,
+            note=COOLDOWN_NOTE if enabled else INACTIVE_COOLDOWN_NOTE))
+    if not enabled:
+        if (configured and has_range_adjuster(host._game_session.profile)
+                and (requested is None or 'attack2_range' in requested)):
+            fields.append(UnitMemoryField('attack2_range','攻击2射程','f32',0,0,'攻击',note=INACTIVE_RANGE_NOTE))
+        return fields
     for key,label,kind in [('attack2_range','攻击2射程','f32'),('attack2_type','攻击2种类','i32'),
                            ('attack2_projectile_speed','攻击2投射物速度','f32')]:
         if requested is None or key in requested:
@@ -66,13 +71,25 @@ def secondary_fields(host,candidate,attack,requested):
         return fields
     if speed['weapon']!=1 or speed['rawcode']!=source.unit_type_id:
         raise RuntimeError('攻击2目标已变化，请重新读取')
-    for key,label,attr in [('attack2_interval','攻击2基础间隔/冷却','base_cooldown'),
-                           ('attack2_speed_factor','攻击2当前攻速倍率','speed_factor'),
+    for key,label,attr in [('attack2_speed_factor','攻击2当前攻速倍率','speed_factor'),
                            ('attack2_effective_interval','攻击2当前引擎实际攻击间隔(秒)','after_effective_interval'),
                            ('attack2_true_speed','攻击2当前引擎实际攻速(次/秒)','after_true_aps')]:
         fields.append(UnitMemoryField(key,label,'f32',speed[attr],attack,'攻击',
             native_write=key=='attack2_true_speed',native_component_identity=identity))
     return fields
+
+def write_secondary_cooldown(engine, native, rawcode, bits):
+    target = decoded_value(2, bits)
+    if not 0.001 <= target <= 1000:
+        raise ValueError('攻击 2 基础冷却必须在 0.001 到 1000 秒之间')
+    row, = engine.unit_fields(((*SECONDARY_COOLDOWN, bits),), 1, native, rawcode)['rows']
+    field, = row['fields']
+    if ((row['unit'], row['rawcode']) != (native, rawcode)
+            or (field['field_id'], field['kind'], field['weapon']) != SECONDARY_COOLDOWN
+            or field['value'] != target):
+        raise RuntimeError('攻击 2 基础冷却写入后读回不一致')
+    return field['value']
+
 
 def attack_type_value(value):
     bits=value_bits(1,value)
@@ -258,10 +275,15 @@ class UnitFieldsService:
                     else:row['value']=actual
             secondary=next(row for row in rows if row['key']=='ua1r:2')
             enabled=next(row for row in rows if row['key']=='uaen:2')['value']
-            cooldown=next(row for row in rows if row['key']=='ua1c:2')['value']
+            interval=next(row for row in rows if row['key']=='ua1c:2')
+            interval['label']='攻击 2 - 基础间隔/冷却'
+            cooldown=interval['value']
+            if (cooldown or 0)>0:
+                interval.update(note=COOLDOWN_NOTE if enabled else INACTIVE_COOLDOWN_NOTE)
+            else:
+                interval.update(writable=False,note='当前单位没有可用的攻击 2 基础冷却')
             if (enabled or (cooldown or 0)>0) and secondary_range_available(self.host,native.value,ref.rawcode,secondary['value']):
                 secondary.update(writable=True,note=RANGE_NOTE if enabled else INACTIVE_RANGE_NOTE)
-            self.secondary_writable=secondary['writable']
             if intelligence:
                 result=engine.unit_field_hero_int(tuple((int.from_bytes(r['code'].encode(),'big'),1,0,0) for r in intelligence),
                                                   target_unit=native.value,rawcode=ref.rawcode)
@@ -279,11 +301,15 @@ class UnitFieldsService:
             with self.host._process_memory() as memory:
                 registry,_,_=session.prepare(memory);session.resolve(memory,registry,ref)
             self.snapshot=(session,ref,native.value)
+            self.secondary_writable=secondary['writable']
+            self.secondary_cooldown_writable=interval['writable']
             return dict(success=True,rawcode=ref.rawcode,unitCode=ref.rawcode.to_bytes(4,'big').decode('ascii','replace'),
                         identity=f'{ref.handle.value}:{ref.address.value}',rows=rows)
 
     def write(self,key,value):
         if not hasattr(self,'snapshot'):raise ValueError('请先读取单位字段')
+        if key=='ua1c:2' and not self.secondary_cooldown_writable:
+            raise ValueError('当前单位没有可用的攻击 2 基础冷却')
         row=next((r for r in catalogue() if r['key']==key),None)
         if not row or not (row['writable'] or (key=='ua1r:2' and getattr(self,'secondary_writable',False))):
             raise ValueError('此字段没有经过验证的写入接口')
@@ -305,6 +331,7 @@ class UnitFieldsService:
                 if len(values)!=1 or (values[0]['field_id'],values[0]['kind'],values[0]['weapon'])!=(int.from_bytes(row['code'].encode(),'big'),1,0) or values[0]['value']!=bits:
                     raise RuntimeError('智力字段写入后读回与目标不符')
                 actual=values[0]['value']
+            elif key=='ua1c:2':actual=write_secondary_cooldown(engine,native,ref.rawcode,bits)
             elif row['code'] in ('ua1r','uacq'):actual=write_range_verified(engine,native,ref.rawcode,row['weapon'],bits,ref=ref)
             elif row['code']=='ua1t':actual=write_attack_type_verified(engine,native,ref.rawcode,row['weapon'],bits)
             else:

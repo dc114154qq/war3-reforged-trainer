@@ -1,15 +1,15 @@
 {
-  "version": "2.2.12",
-  "exe_sha256": "9c4a8e4fe5382e00751ee69cdd77096efb4b08517a27791a4fb8190c1a8d54a5",
-  "production_inputs": 640,
+  "version": "2.2.13",
+  "exe_sha256": "9dc2725e42967ec1c90252f16a00e70416a85588a8c82d6cebeda6e1b724291d",
+  "production_inputs": 670,
   "packaged_modules": 206,
   "native_dlls_sha256": {
-    "tools\\war3_bridge_24268.dll": "19BFC2EF684F94519D310B1D1CA393FBECE015BBD0360E18B704719E090DF1C9",
+    "tools\\war3_bridge_24268.dll": "1EB3A72001079C60124EC5ED6091C4590674F7C967365CF777EAADBBC28961A7",
     "tools\\war3_mpq.dll": "6CD644F3C091C2FFF6430CBF612DBBF6657D8508941FBA2E925CAADFA7A04DA6",
     "tools\\war3_speed_clock.dll": "91FB4F87344EBA12EB21759EF426437601EFB93C256F6F82ADB22B92BCC2685E",
     "tools\\war3_talent_icon_display.dll": "54C0EDD2D639EB4AFD203D5A4222F13814A3ABD27BD694AACBA52545586DE386"
   },
-  "regression_tests": 1186,
+  "regression_tests": 1191,
   "hotkey_controls": 70,
   "catalog_ui": {
     "item": [
@@ -53,15 +53,14 @@
   "offline_definition_job_verified": true,
   "selected_unit_hotkey_default_off_verified": true,
   "game_texts_export_apply_restore": true,
-  "live_gameplay_tested": true,
+  "live_gameplay_tested": false,
   "live_build": "3.0.1.24371",
   "live_checks": [
-    "secondary range readback and restore via single, batch and unit field editor",
-    "20 units compared, only requested secondary ranges changed",
-    "packaged desktop reported 7 of 20 with secondary range"
+    "pre-release test build with identical weapon logic and bridge",
+    "secondary cooldown read, write and restore via single, batch and unit field editor",
+    "21 units compared, only requested secondary cooldowns changed; 7 supported"
   ],
-  "secondary_range_24371": "independent write, weapon disabled in live selection",
-  "combat_distance_verified": false,
-  "projectile_speed": "read only",
+  "weapon_2_enabled_in_live_sample": false,
+  "combat_timing_verified": false,
   "campaign_transition_tested": false
 }

@@ -8,7 +8,7 @@ typedef struct UnitFieldWork {
     uint64_t base, object, full_handle, attack;
 } UnitFieldWork;
 _Static_assert(sizeof(UnitFieldWork)==7400,"UnitFieldWork ABI");
-__declspec(dllexport) const uint32_t unit_field_abi[3]={0x24268085u,216u,sizeof(UnitFieldWork)};
+__declspec(dllexport) const uint32_t unit_field_abi[3]={0x24268086u,216u,sizeof(UnitFieldWork)};
 static uint32_t UnitFieldRead(UnitFieldWork *w,uint64_t unit,UnitFieldSpec *f) {
     if(f->id==0x736b696eu)return ((uint32_t (*)(uint64_t))w->handlers[1])(unit);
     uintptr_t h=w->handlers[f->kind+(f->weapon?3u:0u)];uint64_t r;
@@ -126,7 +126,37 @@ static uint8_t UnitRangeWrite(UnitFieldWork *w,uint64_t unit,uint32_t weapon,uin
     else w->error=accepted?917u:916u;
     return 0;
 }
+static uint8_t SetSecondaryCooldown(UnitFieldWork *w, uint64_t unit, UnitFieldSpec *field, uint32_t bits) {
+    UnitFieldSpec primary = {field->id, 2, 1, 0};
+    RangeValue first = {.bits = UnitFieldRead(w, unit, &primary)};
+    RangeValue second = {.bits = UnitFieldRead(w, unit, field)};
+    RangeValue target = {.bits = bits};
+    if (target.real < 0.001f || target.real > 1000.0f || second.real <= 0.0f ||
+        (first.bits & 0x7f800000u) == 0x7f800000u) {
+        w->error = 911;
+        return 0;
+    }
+    if (bits == second.bits) return 1;
+    /* BlzSetUnitAttackCooldown takes seconds and a zero-based index. */
+    void (*set)(uint64_t, float *, int32_t) = (void *)w->handlers[11];
+    set(unit, &target.real, 1);
+    if (w->selection.unit_type_id(unit) != w->rawcode) {
+        w->error = 913;
+        return 0;
+    }
+    uint32_t current = UnitFieldRead(w, unit, field);
+    uint32_t other = UnitFieldRead(w, unit, &primary);
+    if (current == bits && other == first.bits) return 1;
+    if (current != second.bits) set(unit, &second.real, 1);
+    if (UnitFieldRead(w, unit, &primary) != first.bits) set(unit, &first.real, 0);
+    w->error = (UnitFieldRead(w, unit, field) == second.bits &&
+                UnitFieldRead(w, unit, &primary) == first.bits) ? 917u : 918u;
+    return 0;
+}
+
 static uint8_t UnitFieldWrite(UnitFieldWork *w,uint64_t unit,UnitFieldSpec *f,uint32_t bits) {
+    if (f->id == 0x75613163u && f->kind == 2u && f->weapon == 2u)
+        return SetSecondaryCooldown(w, unit, f, bits);
     if(f->id==0x736b696eu){
         ((void (*)(uint64_t,uint32_t))w->handlers[7])(unit,bits);
         return 1;

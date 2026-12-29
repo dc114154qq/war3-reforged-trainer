@@ -33,7 +33,6 @@ export default function ElephantPage() {
     if (result?.success) announce(fill(t('{action}：已完成'), { action: t(label) }))
   })
 
-  /** prewarm_elephant is its own bridge method, not one of the Elephant actions. */
   const prewarm = () => void run('prewarm', async () => {
     const result = await api.prewarmElephant()
     if (result?.success) announce(t(result.message || '大象功能初始化就绪'))

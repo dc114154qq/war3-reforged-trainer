@@ -4,11 +4,11 @@
 export type PageId =
   | 'resources' | 'unit' | 'batch' | 'locks'
   | 'unit_fields' | 'ability_fields' | 'item_fields' | 'extensions'
-  | 'elephant' | 'hotkeys'
+  | 'elephant' | 'hotkeys' | 'agua'
   | 'catalogs' | 'map_catalog' | 'equipment3' | 'hero_skills'
   | 'map_scripts' | 'archive'
 
-export type ChapterId = 'battle' | 'fields' | 'extensions' | 'elephant' | 'codex' | 'huolong' | 'archive'
+export type ChapterId = 'battle' | 'fields' | 'extensions' | 'elephant' | 'agua' | 'codex' | 'huolong' | 'archive'
 
 export interface PageMeta {
   id: PageId
@@ -46,6 +46,11 @@ export const CHAPTERS: Chapter[] = [
     id: 'elephant', label: '大象', pages: [
       { id: 'elephant', label: '经典功能' },
       { id: 'hotkeys', label: '全局快捷键' },
+    ],
+  },
+  {
+    id: 'agua', label: '阿瓜的奇妙功能', pages: [
+      { id: 'agua', label: '模板与生产' },
     ],
   },
   {

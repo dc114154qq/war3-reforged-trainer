@@ -3,6 +3,21 @@ from war3_selection_protocol import SIGNATURES
 from war3_hero_protocol import SIGNATURES as HERO_SIGNATURES, build_work, decode_work
 
 class UnitsService:
+    def production_template(self, *, action, epoch, **params):
+        from war3_production_template_protocol import SIGNATURES, build_work, decode_work
+
+        def build(entries, tls):
+            session = self.session
+            if session.epoch != epoch:
+                raise ValueError('Stale production template session')
+            resolver = session.profile.section('addresses')['unit_resolver']
+            if not resolver:
+                raise ValueError('Missing production unit resolver')
+            return build_work(entries, tls, session.identity.module_base + resolver, action=action, **params)
+
+        return self._execute('production_template', tuple(n for n, _ in SIGNATURES), build, decode_work,
+                             dict(action=action, epoch=epoch, code=params.get('code')))
+
     def unit_field_hero_int(self,fields,action=0,target_unit=0,rawcode=0):
         from war3_unit_field_hero_int_protocol import SIGNATURES as INT_SIGNATURES,enabled_for,build_work,decode_work,details
         if not enabled_for(self.session.profile):

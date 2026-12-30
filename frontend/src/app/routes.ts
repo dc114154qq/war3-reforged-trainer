@@ -4,7 +4,7 @@
 export type PageId =
   | 'resources' | 'unit' | 'batch' | 'locks'
   | 'unit_fields' | 'ability_fields' | 'item_fields' | 'extensions'
-  | 'elephant' | 'hotkeys'
+  | 'elephant' | 'hotkeys' | 'agua'
   | 'catalogs' | 'map_catalog' | 'equipment3' | 'hero_skills' | 'game_texts'
   | 'map_scripts' | 'archive'
 
@@ -46,6 +46,7 @@ export const CHAPTERS: Chapter[] = [
     id: 'elephant', label: '大象', pages: [
       { id: 'elephant', label: '经典功能' },
       { id: 'hotkeys', label: '全局快捷键' },
+      { id: 'agua', label: '阿瓜的奇妙功能' },
     ],
   },
   {

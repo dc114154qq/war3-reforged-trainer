@@ -22,6 +22,8 @@ class OperationSpec:
 
 
 OPERATIONS = {
+    'production_template': OperationSpec('production_template', 'war3_production_template_protocol',
+        b'production_template_abi', b'BridgeProductionTemplateQuery', False, True),
     'ability_definition': OperationSpec('ability_definition','war3_ability_definition_protocol',b'ability_definition_abi',b'BridgeAbilityDefinitionQuery'),
     'unit_field': OperationSpec('unit_field','war3_unit_field_protocol',b'unit_field_abi',b'BridgeUnitFieldQuery',False,True),
     'unit_field_hero_int': OperationSpec('unit_field_hero_int','war3_unit_field_hero_int_protocol',b'unit_field_hero_int_abi',b'BridgeUnitFieldHeroIntQuery',False,True),
@@ -330,6 +332,8 @@ def prepare_operation(kind, payload):
 
 def is_read_query(kind, request):
     """Classify only fixed production queries, never trust a caller's label."""
+    if kind == 'production_template':
+        return request.get('action') in (1, 2, 3)
     if kind in ('camera','terrain','map_bounds','mouse','screen_mouse','unit_bindings','ability_definition'):
         return True
     if kind=='hero':return request.get('target')==0

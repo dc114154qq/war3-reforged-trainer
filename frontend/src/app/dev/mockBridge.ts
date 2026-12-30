@@ -407,6 +407,8 @@ const RPG_CODES = [
 
 const handlers: Record<string, (...args: any[]) => unknown> = {
   get_system_status: status,
+  trainer_update: () => ({ phase: 'current' }),
+  production_templates: () => ({ success: true }),
   get_ui_notifications: () => [],
   async connect_process() { await wait(900); connected = true; return { success: true, status: status() } },
   cancel_discovery: () => ({ success: true }),

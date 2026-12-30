@@ -89,7 +89,21 @@ async function callApi<T>(method: string, ...args: any[]): Promise<T> {
   throw Object.assign(new Error(message),{reported:true});
 }
 
+export type TemplateKind = 'unit' | 'building'
+export type TemplateState = Partial<Record<TemplateKind, {
+  code: string; fields: number; active: boolean; paused: boolean; applied: number; skipped: number; failed: number
+}>>
+export interface UpdateState {
+  phase: 'idle' | 'checking' | 'current' | 'unavailable' | 'available' | 'downloading' | 'failed' | 'launched'
+  version?: string
+  source?: 'site' | 'github'
+  percent?: number
+}
+
 export const api = {
+  trainerUpdate: (action: 'check' | 'download' | 'status') => callApi<UpdateState>('trainer_update', action),
+  productionTemplates: (action: 'status' | 'capture' | 'bind' | 'stop', kind?: TemplateKind, params?: Record<string, string>) =>
+    callApi<TemplateState>('production_templates', action, kind ?? '', params ?? {}),
   getMapScriptOptions: () => callApi<{success:boolean;options:MapScriptOptions;features:Record<string,string>}>('get_map_script_options'),
   saveMapScriptOptions: (options:MapScriptOptions) => callApi<{success:boolean;options:MapScriptOptions}>('save_map_script_options',options),
   startMapScripts: (paths:string[],folder:string,options:MapScriptOptions,combined=false) => callApi<{success:boolean;jobId:string}>('start_map_scripts',paths,folder,options,combined),

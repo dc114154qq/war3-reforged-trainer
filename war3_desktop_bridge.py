@@ -138,6 +138,10 @@ class DesktopBridgeApi:
         self.app.call_async = self._run_action
         self.artifact_store = ArtifactPlanStore()
         self._batch_model = None
+        from war3_services.production_templates import ProductionTemplates
+        from war3_updates import TrainerUpdates
+        self._templates = ProductionTemplates(self.port)
+        self._updates = TrainerUpdates()
         from war3_definition_jobs import DefinitionJobs
         self._definition_jobs=DefinitionJobs(self.services.prepare_extension_definitions,self.app.start_operation_thread,
             lambda exc:self._failure(exc,'prepare_backpack_definitions'))
@@ -213,6 +217,7 @@ class DesktopBridgeApi:
                     busy_widget.state(['!disabled'])
 
     def close(self):
+        self._updates.closed.set()
         self._definition_jobs.cancel()
         self._game_texts.cancel()
         self._map_catalog_jobs.cancel()
@@ -1391,6 +1396,20 @@ class DesktopBridgeApi:
     # 11-14. Search Catalogs
     # =========================================================================
 
+    def production_templates(self, action='status', kind='', params=None):
+        if self.offline and action not in ('status', 'stop'):
+            raise RuntimeError('离线界面验收：未连接游戏')
+        return self._templates.command(action, kind, params or {})
+
+    def trainer_update(self, action='status'):
+        if self.offline or not getattr(sys, 'frozen', False):
+            return {'phase': 'current'}
+        result = self._updates.start(action)
+        if result['phase'] == 'launched' and not self._updates.closed.is_set():
+            self._updates.closed.set()
+            self.port.value('root').after(150, self.close)
+        return result
+
     def game_texts(self, action='status', params=None):
         params = params or {}
         if action == 'start':
@@ -1738,6 +1757,7 @@ def _serialized_api(method):
                     'prepare_backpack_definitions', 'start_backpack_definitions', 'choose_definition_file',
                     'start_backpack_definitions_batch', 'choose_definition_files',
                     'start_map_catalog','export_map_catalog','game_texts',
+                    'trainer_update', 'production_templates',
                     'get_map_script_options','save_map_script_options','start_map_scripts',
                     'choose_definition_folder', 'save_artifact_plan', 'restore_default_artifact_plan',
                     'get_elephant_parameters', 'set_elephant_parameter', 'set_hotkeys_enabled',

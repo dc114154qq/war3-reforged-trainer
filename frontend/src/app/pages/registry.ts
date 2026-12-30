@@ -16,6 +16,7 @@ export const PAGES: Record<PageId, LazyExoticComponent<ComponentType>> = {
   extensions: lazy(() => import('./fields/ExtensionsPage')),
   elephant: lazy(() => import('./elephant/ElephantPage')),
   hotkeys: lazy(() => import('./elephant/HotkeysPage')),
+  agua: lazy(() => import('./agua/AguaPage')),
   catalogs: lazy(() => import('./codex/CatalogPage')),
   map_catalog: lazy(() => import('./codex/MapCatalogPage')),
   equipment3: lazy(() => import('./codex/Equipment3Page')),

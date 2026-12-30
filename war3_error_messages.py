@@ -52,6 +52,8 @@ _OPERATION_GROUPS = (
     (('read_unit_fields',), '读取单位字段', 'Read unit fields'),
     (('write_unit_field_value',), '修改单位字段', 'Edit unit field'),
     (('unit_field', 'unit_field_hero_int'), '处理单位字段', 'Process unit fields'),
+    (('production_template', 'production_templates'), '处理生产与升级模板', 'Manage production and upgrade templates'),
+    (('trainer_update',), '更新修改器', 'Update trainer'),
     (('batch_read_units',), '读取批量修改目标', 'Read batch edit targets'),
     (('batch_write_units',), '批量修改单位', 'Batch edit units'),
     (('refresh_extension_status',), '读取 3.0 扩展状态', 'Read 3.0 extensions'),

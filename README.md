@@ -22,14 +22,15 @@ ID 检索与自定义地图数据目录可直接添加物品、技能、生成�
 
 ## 从源码构建
 
-准备 Windows x64、Python 3.12 和 Node.js 22。构建助手会下载并校验固定版本的原生组件和微软安装程序。
+准备 Windows x64、Python 3.12、Node.js 22 和带有 clang 的 Visual Studio x64 开发者 PowerShell。生产与升级模板使用本次编译的桥接组件，其余原生依赖由构建助手校验。
 
 ```powershell
 python -m pip install -r requirements-build.txt
 python tools/prepare_build_baseline_2213.py
 npm ci --prefix frontend
 npm run build --prefix frontend
-python tools/build_modern_release_2213.py
+./tools/build_engine_bridge.ps1
+python tools/build_modern_release_2213.py --bridge-image tools/war3_bridge_24268.dll
 python tools/build_modern_release_2213.py --verify-only
 ```
 

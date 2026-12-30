@@ -177,6 +177,28 @@
   transition: color var(--dur-press) var(--ease-out), background-color var(--dur-press) var(--ease-out);
 }
 
+.update {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0 9px;
+  border-radius: var(--radius-xs);
+  color: var(--text-on-bronze);
+  background: linear-gradient(180deg, #e4c482, #b58f50);
+  white-space: nowrap;
+  font: 600 var(--fs-sm) / 1.15 var(--font-sans);
+}
+.update small { font-size: 10px; }
+.update:hover:not(:disabled) { filter: brightness(1.1); }
+@media (max-width: 1439px) {
+  .right:has(.update) { gap: 4px; }
+  .right:has(.update) .readAll span { display: none; }
+  .right:has(.update) .counter { gap: 3px; }
+  .right:has(.update) .resources { gap: 6px; margin-right: 0; }
+}
+
 .hotkeys:hover:not(:disabled) {
   background: rgba(234, 227, 210, 0.08);
 }

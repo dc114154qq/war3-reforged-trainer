@@ -51,6 +51,7 @@ def main() -> None:
         b"BridgeAbilityQuery",
         b"BridgeAbilityFieldQuery",
         b"BridgeUnitFieldQuery",
+        b"BridgeProductionTemplateQuery",
         b"BridgeUnitFieldHeroIntQuery",
         b"BridgeItemQuery",
         b"BridgeItemAbilityQuery",
@@ -96,6 +97,7 @@ def main() -> None:
     if b'BridgeAbilityDefinitionQuery' in exports:
         marker(b'ability_definition_abi', (0x242680a1, 216, 1056))
     marker(b"unit_field_abi", (0x24268086, 216, 7400))
+    marker(b"production_template_abi", (0x24268122, 216, 28040))
     marker(b"unit_field_hero_int_abi", (0x24268090, 216, 7400))
     marker(b"item_batch_abi", (0x2426806f, 216, 63432))
     marker(b"item_ability_abi", (0x24268070, 216, 58632))

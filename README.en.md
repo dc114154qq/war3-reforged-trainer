@@ -22,14 +22,15 @@ Switching sections retains catalogue position, search, and filters. Global hotke
 
 ## Build from source
 
-Windows x64, Python 3.12 and Node.js 22. The helper downloads and verifies pinned native components and Microsoft setup dependencies.
+Use Windows x64, Python 3.12, Node.js 22 and Visual Studio x64 Developer PowerShell with clang. Build the bridge for production and upgrade templates locally. The helper verifies the other pinned native dependencies.
 
 ```powershell
 python -m pip install -r requirements-build.txt
 python tools/prepare_build_baseline_2213.py
 npm ci --prefix frontend
 npm run build --prefix frontend
-python tools/build_modern_release_2213.py
+./tools/build_engine_bridge.ps1
+python tools/build_modern_release_2213.py --bridge-image tools/war3_bridge_24268.dll
 python tools/build_modern_release_2213.py --verify-only
 ```
 

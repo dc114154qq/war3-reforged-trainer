@@ -20,6 +20,11 @@ _CAST_SETUP = ('没能读到这次施法所需的技能或游戏接口。请重�
 _CAST_CLEANUP = ('施法结束后没能核对临时技能或范围已恢复。请先读取英雄当前状态。', 'Temporary abilities or range could not be verified as restored after casting. Read the hero’s current state first.')
 
 _GROUPS = {
+    'production_template': (
+        ((1,), _SELECTION), ((2, 5), _IDENTITY), ((3, 4, 9, 11), _REQUEST),
+        ((7, 8), _READBACK_FIELD),
+        ((10,), ('请单独选择所需类型的单位或建筑。', 'Select only units or buildings of the required type.')),
+    ),
     'extension': (
         ((220,), _REQUEST), ((221,), _SELECTION),
         ((223,), ('游戏没有把指定物品创建到英雄身上。请核对物品代码和物品栏状态。', 'The game did not create the requested item on the hero. Check the item code and inventory state.')),

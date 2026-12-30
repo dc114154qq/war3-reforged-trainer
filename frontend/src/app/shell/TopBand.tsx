@@ -9,6 +9,7 @@ import { useUnit } from '../state/unit'
 import { useT } from '../i18n'
 import { DayNightClock } from './DayNightClock'
 import { SystemMenu } from './SystemMenu'
+import { UpdateButton } from './UpdateButton'
 import s from './TopBand.module.css'
 
 export function TopBand() {
@@ -112,6 +113,7 @@ export function TopBand() {
 
       <div className={s.right}>
         <Resources />
+        <UpdateButton />
         <HotkeySwitch />
         <ReadAllButton />
         <SystemMenu />
@@ -218,6 +220,7 @@ function ReadAllButton() {
   return (
     <Tooltip title={t('读取游戏里当前选中的全部单位，刷新操作台和候选列表。游戏内快捷键是 Ctrl+F11。')}>
       <button type="button" className={s.readAll} data-testid="global-read-units" disabled={!connected || reading}
+        aria-label={reading ? t('正在读取…') : t('读取全部单位')}
         aria-busy={reading} onClick={() => void readAll()}>
         <Icon name="read" />
         <span>{reading ? t('正在读取…') : t('读取全部单位')}</span>

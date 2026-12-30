@@ -250,11 +250,31 @@ def catalogue():
     return rows
 
 
+def read_field_batch(engine, native, rawcode, batch):
+    descriptors = tuple((int.from_bytes(row['code'].encode(), 'big'), KINDS[row['kind']], row['weapon'], 0)
+                        for row in batch)
+    try:
+        result = engine.unit_fields(descriptors, target_unit=native, rawcode=rawcode)
+    except Exception as exc:
+        dispatch = (getattr(exc, 'report', None) or {}).get('dispatch') or {}
+        fault = dispatch.get('fault') or {}
+        if (dispatch.get('cleanup_verified') is not True or dispatch.get('allocations_retained')
+                or fault.get('code') != '0xc0000005' or fault.get('access') != 0):
+            raise
+        if len(batch) == 1:
+            batch[0].update(value=None, writable=False, note='当前单位无法读取该字段，已跳过')
+            return []
+        middle = len(batch) // 2
+        return (read_field_batch(engine, native, rawcode, batch[:middle]) +
+                read_field_batch(engine, native, rawcode, batch[middle:]))
+    return list(zip(batch, result['rows'][0]['fields'], strict=True))
+
+
 class UnitFieldsService:
     def __init__(self,host,logger_factory=None):
         self.host,self.logger_factory=host,logger_factory
 
-    def read(self):
+    def read(self, only_codes=None):
         engine=self.host._engine_instance_24268();session=engine.session
         with selection_read_scope(self.host, session):
             candidate,_=self.host._direct_selected_context()
@@ -263,12 +283,12 @@ class UnitFieldsService:
             rows=catalogue()
             from war3_unit_field_hero_int_protocol import enabled_for,FIELD_IDS
             int_compat=enabled_for(session.profile)
-            intelligence=[r for r in rows if int_compat and int.from_bytes(r['code'].encode(),'big') in FIELD_IDS]
-            supported=[r for r in rows if r['kind'] in KINDS and r not in intelligence]
+            requested = [r for r in rows if only_codes is None or r['code'] in only_codes]
+            intelligence=[r for r in requested if int_compat and int.from_bytes(r['code'].encode(),'big') in FIELD_IDS]
+            supported=[r for r in requested if r['kind'] in KINDS and r not in intelligence]
             for start in range(0,len(supported),32):
                 batch=supported[start:start+32]
-                result=engine.unit_fields(tuple((int.from_bytes(r['code'].encode(),'big'),KINDS[r['kind']],r['weapon'],0) for r in batch),target_unit=native.value,rawcode=ref.rawcode)
-                for row,value in zip(batch,result['rows'][0]['fields']):
+                for row,value in read_field_batch(engine, native.value, ref.rawcode, batch):
                     actual=value['value']
                     if isinstance(actual,float) and not math.isfinite(actual):
                         row.update(value=None,writable=False,note='游戏返回非有限实数，未开放写入')
@@ -301,17 +321,18 @@ class UnitFieldsService:
             with self.host._process_memory() as memory:
                 registry,_,_=session.prepare(memory);session.resolve(memory,registry,ref)
             self.snapshot=(session,ref,native.value)
+            self.unavailable = {r['key'] for r in requested if not r['writable']}
             self.secondary_writable=secondary['writable']
             self.secondary_cooldown_writable=interval['writable']
             return dict(success=True,rawcode=ref.rawcode,unitCode=ref.rawcode.to_bytes(4,'big').decode('ascii','replace'),
-                        identity=f'{ref.handle.value}:{ref.address.value}',rows=rows)
+                        identity=f'{ref.handle.value}:{ref.address.value}',rows=requested)
 
     def write(self,key,value):
         if not hasattr(self,'snapshot'):raise ValueError('请先读取单位字段')
         if key=='ua1c:2' and not self.secondary_cooldown_writable:
             raise ValueError('当前单位没有可用的攻击 2 基础冷却')
         row=next((r for r in catalogue() if r['key']==key),None)
-        if not row or not (row['writable'] or (key=='ua1r:2' and getattr(self,'secondary_writable',False))):
+        if key in getattr(self, 'unavailable', ()) or not row or not (row['writable'] or (key=='ua1r:2' and getattr(self,'secondary_writable',False))):
             raise ValueError('此字段没有经过验证的写入接口')
         bits=attack_type_value(value) if row['code']=='ua1t' else value_bits(KINDS[row['kind']],value)
         session,ref,native=self.snapshot;engine=self.host._engine_instance_24268()

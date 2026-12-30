@@ -44,6 +44,7 @@ DEPENDENCIES = {
     "clone": NATIVE | {"bridge_layout.ability_level_tail"},
     "unit_action": NATIVE, "clone_bound": NATIVE | {"addresses.unit_resolver", "bridge_layout.ability_level_tail"},
     "unit_bindings": NATIVE | {"addresses.unit_resolver"},
+    "production_template": NATIVE | {"addresses.unit_resolver"},
     "world": NATIVE | {"fog_recovery"}, "bulk": NATIVE,
     "effect": EFFECT, "world_effect": EFFECT, "world_cast": NATIVE,
     "spawn": NATIVE, "mouse": NATIVE, "screen_mouse": NATIVE,

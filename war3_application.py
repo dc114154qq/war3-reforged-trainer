@@ -92,8 +92,17 @@ class TrainerApplication:
         self.recording_hotkey = False
 
     def restore_hotkey_preferences(self, preferences, *, force_enabled=False) -> None:
+        bindings = preferences.get('hotkey_bindings', {})
+        # A user of an earlier version may already have assigned the new default.
+        if 'fullscreen_verdict' not in bindings and 'Ctrl+Shift+J' in bindings.values():
+            taken = {bindings.get(spec.name, spec.label.split()[0]) for spec in ELEPHANT_HOTKEY_SPECS}
+            for main in HOTKEY_KEYS:
+                candidate = 'Ctrl+Alt+Shift+' + main
+                if candidate not in taken:
+                    bindings = {**bindings, 'fullscreen_verdict': candidate}
+                    break
         try:
-            specs = configured_hotkeys(preferences.get('hotkey_bindings', {}))
+            specs = configured_hotkeys(bindings)
         except ValueError:
             specs = configured_hotkeys({})
         self.view.value('hotkey_specs_by_name').update(specs)
@@ -1527,9 +1536,21 @@ class TrainerApplication:
         count, x, y = self.elephant_trainer().move_selected_group_to_mouse()
         return f'已将 {count} 个单位移动到鼠标位置 ({x:g}, {y:g})'
 
+    def elephant_edit_auras(self, code, level, *, remove=False, passive=False):
+        from war3_services.auras import edit_auras
+        result, counts = edit_auras(self.elephant_trainer(), code, level, remove=remove, passive=passive)
+        if result.failures:
+            label = '全被动' if passive else '全光环'
+            self.report_bundle_skips(label if code == 'all' else code, (result,))
+        return dict(counts, failed=len(result.failures))
+
     def elephant_add_standard_auras(self) -> str:
-        entries = (('AHab', 3), ('AHad', 3), ('AOr2', 4), ('AUau', 3), ('AUav', 3), ('AEar', 3), ('AEah', 3), ('Aabr', None), ('ACac', None))
+        from war3_services.auras import AURA_LEVELS
         trainer = self.elephant_trainer()
+        if getattr(trainer, '_game_session', None) is not None:
+            counts = self.elephant_edit_auras('all', None)
+            return f'已批量处理全光环 {len(AURA_LEVELS)} 项，实际修改 {counts["changed"]} 项'
+        entries = tuple((key, rank if rank > 1 else None) for key, rank in AURA_LEVELS.items())
         if getattr(trainer, '_native_selection_unavailable', False):
             result = trainer.add_ability_bundle_to_selected_unit(entries)
             changed, total = result
@@ -1542,8 +1563,12 @@ class TrainerApplication:
         return f'已为 {len(results)} 个单位添加全光环{self.elephant_batch_suffix()}'
 
     def elephant_add_standard_passives(self) -> str:
-        entries = (('AInv', None), ('AHbh', 3), ('AOcr', 3), ('Acdb', 4), ('ACce', None), ('ACes', None), ('ACrn', None), ('ACpv', None))
+        from war3_services.auras import PASSIVE_LEVELS
         trainer = self.elephant_trainer()
+        if getattr(trainer, '_game_session', None) is not None:
+            counts = self.elephant_edit_auras('all', None, passive=True)
+            return f'已批量处理全被动 {len(PASSIVE_LEVELS)} 项，实际修改 {counts["changed"]} 项'
+        entries = tuple((key, rank if rank > 1 else None) for key, rank in PASSIVE_LEVELS.items())
         if getattr(trainer, '_native_selection_unavailable', False):
             result = trainer.add_ability_bundle_to_selected_unit(entries)
             changed, total = result
@@ -1623,6 +1648,11 @@ class TrainerApplication:
                 f'游戏确认了 {succeeded} 次施法，另有 {attempted-succeeded} 次没有返回成功结果。'),
                 title=f'{label}部分完成')
         return f'{label}已执行 {succeeded}/{attempted} 次'
+
+    def elephant_ashen_verdict(self) -> str:
+        from war3_services.ashen_verdict import cast
+        result = cast(self.elephant_trainer())
+        return f'灰烬审判已施放，首击目标 {result["targets"]} 个，确认击杀 {result["defeated"]} 个'
 
     def elephant_fullscreen_auto(self) -> str:
         count = parse_int(self.view.value('elephant_auto_effect_count').get(), '自动特效次数')
@@ -2413,7 +2443,7 @@ class TrainerApplication:
             raise
 
     def hotkey_actions(self):
-        return {'read_unit': self.read_unit_with_sound, 'unit_model': self.elephant_change_model, 'hero_level': self.elephant_set_hero_level, 'instant_move': self.elephant_move_to_mouse, 'kill_unit': self.elephant_kill_selected_units, 'explode_unit': lambda: self.elephant_batch_action(self.elephant_trainer().explode_selected_unit, '爆炸选中单位'), 'reveal_map': lambda: self.elephant_action(lambda: self.elephant_trainer().set_map_revealed(True), '全地图视野已开启'), 'hide_map': lambda: self.elephant_action(lambda: self.elephant_trainer().set_map_revealed(False), '战争迷雾已恢复'), 'invulnerable': lambda: self.elephant_batch_action(lambda: self.elephant_trainer().set_selected_unit_invulnerable(True), '设置选中单位无敌'), 'vulnerable': lambda: self.elephant_batch_action(lambda: self.elephant_trainer().set_selected_unit_invulnerable(False), '取消选中单位无敌'), 'reset_cooldown': lambda: self.elephant_batch_action(self.elephant_trainer().reset_selected_unit_cooldown, '重置选中单位冷却'), 'clone_to_self': lambda: self.elephant_create_unit(True), 'duplicate_inventory': self.elephant_duplicate_inventory, 'unit_scale': self.elephant_set_scale, 'item_charges': self.elephant_set_inventory_charges, 'drop_inventory': self.elephant_drop_inventory, 'add_ability': self.elephant_add_ability, 'clone_unit': lambda: self.elephant_create_unit(True, preserve_owner=True), 'take_control': lambda: self.elephant_batch_action(self.elephant_trainer().take_selected_unit_control, '取得选中单位控制权'), 'add_resources': self.elephant_add_resources, 'mass_clone': self.elephant_mass_clone, 'ability_level': self.elephant_set_ability_level, 'remove_ability': self.elephant_remove_ability, 'all_auras': self.elephant_add_standard_auras, 'all_passives': self.elephant_add_standard_passives, 'six_artifacts': self.elephant_add_six_artifacts, 'reinforcements': self.elephant_create_reinforcement, 'preset_item': self.elephant_add_preset_item, 'preset_tech': self.elephant_set_preset_tech, 'create_all_items': self.elephant_create_all_items, 'ignore_collision': lambda: self.elephant_batch_action(lambda: self.elephant_trainer().set_selected_unit_pathing(False), '关闭选中单位碰撞'), 'hero_attributes': self.elephant_set_hero_attributes, 'skill_points': self.elephant_add_skill_points, 'kill_owner_units': self.elephant_kill_owner_units, 'xp_rate': self.elephant_set_xp_rate, 'game_speed': self.elephant_toggle_game_speed, 'reset_ability': self.elephant_reset_ability, 'all_debuffs': self.elephant_apply_all_debuffs, 'all_buffs': self.elephant_apply_all_buffs, 'fullscreen_swarm': lambda: self.elephant_fullscreen_cast(self.elephant_trainer().cast_fullscreen_swarm, '全屏腐臭蜂群'), 'fullscreen_clap': lambda: self.elephant_fullscreen_cast(self.elephant_trainer().cast_fullscreen_clap, '全屏雷霆一击'), 'fullscreen_monsoon': lambda: self.elephant_fullscreen_cast(self.elephant_trainer().cast_fullscreen_monsoon, '全屏季风'), 'fullscreen_starfall': lambda: self.elephant_fullscreen_cast(self.elephant_trainer().cast_fullscreen_starfall, '全屏群星陨落'), 'fullscreen_forked': lambda: self.elephant_fullscreen_cast(self.elephant_trainer().cast_fullscreen_forked_lightning, '全屏叉状闪电'), 'fullscreen_auto': self.elephant_fullscreen_auto, 'toggle_unit_pause': self.elephant_toggle_unit_pause, 'toggle_game_pause': self.elephant_toggle_game_pause, 'end_game': lambda: self.elephant_action(lambda: self.elephant_trainer().end_current_game(True), '已结束当前游戏'), 'remove_all_abilities': self.elephant_remove_all_abilities, 'ally_health_lock': self.elephant_toggle_ally_health_lock, 'allied_cooldowns': lambda: f'已重置我方 {self.elephant_trainer().reset_local_player_unit_cooldowns()} 个单位的技能冷却', 'rapid_build': self.elephant_toggle_rapid_build, 'instant_victory': lambda: self.send_cheat_command('直接胜利', '直接胜利指令已发送'), **{f'stat_{key}': lambda stat_key=key: self.elephant_set_stat_detail(stat_key) for key in self.view.value('elephant_stat_values')}}
+        return {'read_unit': self.read_unit_with_sound, 'unit_model': self.elephant_change_model, 'hero_level': self.elephant_set_hero_level, 'instant_move': self.elephant_move_to_mouse, 'kill_unit': self.elephant_kill_selected_units, 'explode_unit': lambda: self.elephant_batch_action(self.elephant_trainer().explode_selected_unit, '爆炸选中单位'), 'reveal_map': lambda: self.elephant_action(lambda: self.elephant_trainer().set_map_revealed(True), '全地图视野已开启'), 'hide_map': lambda: self.elephant_action(lambda: self.elephant_trainer().set_map_revealed(False), '战争迷雾已恢复'), 'invulnerable': lambda: self.elephant_batch_action(lambda: self.elephant_trainer().set_selected_unit_invulnerable(True), '设置选中单位无敌'), 'vulnerable': lambda: self.elephant_batch_action(lambda: self.elephant_trainer().set_selected_unit_invulnerable(False), '取消选中单位无敌'), 'reset_cooldown': lambda: self.elephant_batch_action(self.elephant_trainer().reset_selected_unit_cooldown, '重置选中单位冷却'), 'clone_to_self': lambda: self.elephant_create_unit(True), 'duplicate_inventory': self.elephant_duplicate_inventory, 'unit_scale': self.elephant_set_scale, 'item_charges': self.elephant_set_inventory_charges, 'drop_inventory': self.elephant_drop_inventory, 'add_ability': self.elephant_add_ability, 'clone_unit': lambda: self.elephant_create_unit(True, preserve_owner=True), 'take_control': lambda: self.elephant_batch_action(self.elephant_trainer().take_selected_unit_control, '取得选中单位控制权'), 'add_resources': self.elephant_add_resources, 'mass_clone': self.elephant_mass_clone, 'ability_level': self.elephant_set_ability_level, 'remove_ability': self.elephant_remove_ability, 'all_auras': self.elephant_add_standard_auras, 'all_passives': self.elephant_add_standard_passives, 'six_artifacts': self.elephant_add_six_artifacts, 'reinforcements': self.elephant_create_reinforcement, 'preset_item': self.elephant_add_preset_item, 'preset_tech': self.elephant_set_preset_tech, 'create_all_items': self.elephant_create_all_items, 'ignore_collision': lambda: self.elephant_batch_action(lambda: self.elephant_trainer().set_selected_unit_pathing(False), '关闭选中单位碰撞'), 'hero_attributes': self.elephant_set_hero_attributes, 'skill_points': self.elephant_add_skill_points, 'kill_owner_units': self.elephant_kill_owner_units, 'xp_rate': self.elephant_set_xp_rate, 'game_speed': self.elephant_toggle_game_speed, 'reset_ability': self.elephant_reset_ability, 'all_debuffs': self.elephant_apply_all_debuffs, 'all_buffs': self.elephant_apply_all_buffs, 'fullscreen_swarm': lambda: self.elephant_fullscreen_cast(self.elephant_trainer().cast_fullscreen_swarm, '全屏腐臭蜂群'), 'fullscreen_clap': lambda: self.elephant_fullscreen_cast(self.elephant_trainer().cast_fullscreen_clap, '全屏雷霆一击'), 'fullscreen_verdict': self.elephant_ashen_verdict, 'fullscreen_monsoon': lambda: self.elephant_fullscreen_cast(self.elephant_trainer().cast_fullscreen_monsoon, '全屏季风'), 'fullscreen_starfall': lambda: self.elephant_fullscreen_cast(self.elephant_trainer().cast_fullscreen_starfall, '全屏群星陨落'), 'fullscreen_forked': lambda: self.elephant_fullscreen_cast(self.elephant_trainer().cast_fullscreen_forked_lightning, '全屏叉状闪电'), 'fullscreen_auto': self.elephant_fullscreen_auto, 'toggle_unit_pause': self.elephant_toggle_unit_pause, 'toggle_game_pause': self.elephant_toggle_game_pause, 'end_game': lambda: self.elephant_action(lambda: self.elephant_trainer().end_current_game(True), '已结束当前游戏'), 'remove_all_abilities': self.elephant_remove_all_abilities, 'ally_health_lock': self.elephant_toggle_ally_health_lock, 'allied_cooldowns': lambda: f'已重置我方 {self.elephant_trainer().reset_local_player_unit_cooldowns()} 个单位的技能冷却', 'rapid_build': self.elephant_toggle_rapid_build, 'instant_victory': lambda: self.send_cheat_command('直接胜利', '直接胜利指令已发送'), **{f'stat_{key}': lambda stat_key=key: self.elephant_set_stat_detail(stat_key) for key in self.view.value('elephant_stat_values')}}
 
     def ui_reveal_map(self):
         return self.call_async(lambda: self.elephant_action(lambda: self.elephant_trainer().set_map_revealed(True), '全地图视野已开启'))

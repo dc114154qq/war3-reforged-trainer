@@ -1,66 +1,27 @@
 {
-  "version": "2.2.13",
-  "exe_sha256": "9dc2725e42967ec1c90252f16a00e70416a85588a8c82d6cebeda6e1b724291d",
-  "production_inputs": 670,
-  "packaged_modules": 206,
+  "version": "2.2.14",
+  "exe_sha256": "3dc2768d7dc8ff1f04b23da463d522c370efaf283036607666f63c97a0ab0647",
+  "production_inputs": 564,
+  "packaged_modules": 212,
   "native_dlls_sha256": {
-    "tools\\war3_bridge_24268.dll": "1EB3A72001079C60124EC5ED6091C4590674F7C967365CF777EAADBBC28961A7",
+    "tools\\war3_bridge_24268.dll": "468D2B0AA507B381252C1BDA730099D8971A25CA8BD1B02329FEA99E94625EF2",
     "tools\\war3_mpq.dll": "6CD644F3C091C2FFF6430CBF612DBBF6657D8508941FBA2E925CAADFA7A04DA6",
     "tools\\war3_speed_clock.dll": "91FB4F87344EBA12EB21759EF426437601EFB93C256F6F82ADB22B92BCC2685E",
     "tools\\war3_talent_icon_display.dll": "54C0EDD2D639EB4AFD203D5A4222F13814A3ABD27BD694AACBA52545586DE386"
   },
-  "regression_tests": 1191,
-  "hotkey_controls": 70,
-  "catalog_ui": {
-    "item": [
-      {
-        "position": 201,
-        "code": "shhn"
-      },
-      {
-        "position": 283,
-        "code": "wtlg"
-      }
-    ],
-    "ability": [
-      {
-        "position": 201,
-        "code": "AIds"
-      },
-      {
-        "position": 833,
-        "code": "Suhf"
-      }
-    ],
-    "unit": [
-      {
-        "position": 201,
-        "code": "uban"
-      },
-      {
-        "position": 834,
-        "code": "nbsp"
-      }
-    ],
-    "upgrade": [
-      {
-        "position": 90,
-        "code": "Rwdm"
-      }
-    ]
-  },
+  "regression_tests": 1230,
+  "hotkey_controls": 71,
+  "panels": 18,
   "normal_safe_and_restricted_file_ui_verified": true,
-  "offline_definition_job_verified": true,
-  "selected_unit_hotkey_default_off_verified": true,
-  "game_texts_export_apply_restore": true,
-  "live_gameplay_tested": false,
   "live_build": "3.0.1.24371",
   "live_checks": [
-    "pre-release test build with identical weapon logic and bridge",
-    "secondary cooldown read, write and restore via single, batch and unit field editor",
-    "21 units compared, only requested secondary cooldowns changed; 7 supported"
+    "O60P template capture through desktop RPC, 39 fields",
+    "Ashen Verdict opening and second wave on isolated units, 420 HP to 0",
+    "hidden passive levels and removal read back on the same test map"
   ],
-  "weapon_2_enabled_in_live_sample": false,
-  "combat_timing_verified": false,
-  "campaign_transition_tested": false
+  "template_production_and_upgrade_verified_in_simulation": true,
+  "actual_training_and_upgrade_verified": false,
+  "website_and_github_download_fallback_verified": true,
+  "attack2_cooldown_dedicated_setter_verified": true,
+  "legacy_releases_preserved_by_design": true
 }

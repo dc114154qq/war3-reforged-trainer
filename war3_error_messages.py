@@ -72,7 +72,7 @@ _OPERATION_GROUPS = (
     (('six_artifacts', 'apply_artifact_plan'), '一键添加神器', 'Add artifact items'),
     (('execute_elephant_action', 'prewarm_elephant'), '执行大象功能', 'Run Elephant action'),
     (('clone', 'clone_bound', 'clone_state'), '复制单位', 'Duplicate units'),
-    (('direct_cast', 'world_cast', 'world_effect', 'effect'), '施放全屏技能或效果', 'Cast map-wide ability or effect'),
+    (('direct_cast', 'world_cast', 'world_effect', 'effect', 'ashen_verdict'), '施放全屏技能或效果', 'Cast map-wide ability or effect'),
     (('item', 'item_catalog', 'item_safety'), '处理物品', 'Process items'),
     (('stat_details', 'attack_speed'), '处理单位属性', 'Process unit stats'),
     (('unit_action', 'spawn', 'bulk'), '执行单位操作', 'Run unit action'),

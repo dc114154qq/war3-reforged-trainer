@@ -22,16 +22,16 @@ class AbilitiesService:
         return self._execute('direct_cast', tuple(n for n, _ in SIGNATURES+CAST),
             build, decode_work, dict(rawcode=rawcode, action=action, mode=mode, passes=passes))
 
-    def ability_batch(self,rawcode,action=0,level=0,target_unit=0):
-        from war3_ability_protocol import SIGNATURES as ABILITIES,build_work as build,decode_work as decode
+    def ability_batch(self,rawcode,action=0,level=0,target_unit=0,*,aura=None):
+        from war3_ability_protocol import AURA_SIGNATURES,SIGNATURES as ABILITIES,build_work as build,decode_work as decode
         if (isinstance(rawcode,bool) or not isinstance(rawcode,int) or not 0<rawcode<=0xffffffff
             or isinstance(action,bool) or not isinstance(action,int) or action not in range(6)
             or isinstance(level,bool) or not isinstance(level,int) or not 0<=level<=100000
             or (action in (3,4) and not level) or (action in (0,2,5) and level)):
             raise ValueError('Invalid current-engine ability operation')
-        names=tuple(n for n,_ in SIGNATURES+ABILITIES)
-        return self._execute('ability',names,lambda entries,tls:build(entries,tls,rawcode,action,level,target_unit),decode,
-                             dict(rawcode=rawcode,action=action,level=level,target_unit=target_unit))
+        names=tuple(n for n,_ in SIGNATURES+ABILITIES+(AURA_SIGNATURES if aura is not None else ()))
+        return self._execute('ability',names,lambda entries,tls:build(entries,tls,rawcode,action,level,target_unit,aura=aura),decode,
+                             dict(rawcode=rawcode,action=action,level=level,target_unit=target_unit,aura=aura))
 
 
     def ability_field_batch(self, rawcode, level, action, fields, target_unit=0):

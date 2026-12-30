@@ -43,6 +43,10 @@ NATIVES = {
     35: ("GetUnitX", "real_bits"),
     36: ("GetUnitY", "real_bits"),
     37: ("GetUnitTypeId", "rawcode"),
+    38: ("BlzGetAbilityBooleanField", "boolean"),
+    39: ("BlzSetAbilityBooleanField", "boolean"),
+    40: ("BlzUnitDisableAbility", "void"),
+    41: ("BlzUnitHideAbility", "void"),
 }
 PHASES = {
     0: "entry", 1: "ability_before", 2: "ability_identity_recheck",
@@ -111,6 +115,8 @@ def decode_work(payload):
             28:('unit','ability_rawcode','remaining_bits'),29:(),
             30:('timer','timeout_bits','periodic','callback'),31:('timer',),32:('timer',),
             33:('unit','item'),34:('item',),35:('unit',),36:('unit',),37:('unit',),
+            38:('ability','field_rawcode'),39:('ability','field_rawcode','value'),
+            40:('unit','ability_rawcode','disabled','hide_ui'),41:('unit','ability_rawcode','hidden'),
         }.get(native,('a','b','c','d'))
         row['named_arguments']=dict(zip(argument_names,(a,b,c,d)))
         row['argument_rawcodes']={key:rawcode(value) for key,value in row['named_arguments'].items() if key.endswith('_rawcode')}

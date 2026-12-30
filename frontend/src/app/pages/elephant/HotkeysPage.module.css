@@ -130,6 +130,13 @@
   color: var(--text-primary);
 }
 
+.passiveNote {
+  color: var(--text-secondary);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
 .keys {
   border: 0;
   background: none;

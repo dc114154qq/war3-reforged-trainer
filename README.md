@@ -1,12 +1,18 @@
 [中文](README.md) | [English](README.en.md)
 
-# 魔兽 3.0 修改器 · 2.2.13
+# 魔兽 3.0 修改器 · 2.2.14
 
 魔兽风格桌面界面，支持单位、技能、物品、资源与批量修改。套装方案可以保存和恢复装备、天赋及 30 格背包物品，支持多英雄一键操作和导入导出。还可补齐地图定义、提取存档、检索与导出自定义地图数据和科技，并将经典火龙菜单写进地图副本，在游戏内独立使用。
 
 ## 下载使用
 
-从[个人网站](https://twomengxi.xyz/trainer/)或[GitHub Release](https://github.com/dc114154qq/war3-reforged-trainer/releases/tag/v2.2.13)下载 EXE，直接打开。进入地图并选中单位后连接。
+从[个人网站](https://twomengxi.xyz/trainer/)或[GitHub Release](https://github.com/dc114154qq/war3-reforged-trainer/releases/tag/v2.2.14)下载 EXE，直接打开。进入地图并选中单位后连接。
+
+在「大象 → 阿瓜的奇妙功能」保存单位或建筑模板，再绑定生产建筑或待升级的建筑。[查看使用方法](CUSTOM_PRODUCTION_TEMPLATE_CN.md)
+
+「大象 → 经典功能」可以添加隐藏光环和被动。全屏灰烬审判目前支持魔兽 3.0.1.24371，需开启游戏的本地文件读取。按下按钮后有 3 秒时间把鼠标移到游戏地图内。
+
+从 2.2.14 起，发现新版本时，顶栏会显示「点击更新」。新版保存在当前目录，校验通过后自动启动，旧版文件保留。
 
 在“选中单位”或“批量修改”的攻击分类中，找到“攻击2基础间隔/冷却”，按秒填写。单位已配置但暂未启用攻击 2 时，也可预先设置冷却，等游戏启用后生效。
 
@@ -22,18 +28,17 @@ ID 检索与自定义地图数据目录可直接添加物品、技能、生成�
 
 ## 从源码构建
 
-准备 Windows x64、Python 3.12、Node.js 22 和带有 clang 的 Visual Studio x64 开发者 PowerShell。生产与升级模板使用本次编译的桥接组件，其余原生依赖由构建助手校验。
+准备 Windows x64、Python 3.12 和 Node.js 22。构建助手会下载并校验固定版本的原生组件和微软安装程序。
 
 ```powershell
 python -m pip install -r requirements-build.txt
-python tools/prepare_build_baseline_2213.py
+python tools/prepare_build_baseline_2214.py
 npm ci --prefix frontend
 npm run build --prefix frontend
-./tools/build_engine_bridge.ps1
-python tools/build_modern_release_2213.py --bridge-image tools/war3_bridge_24268.dll
-python tools/build_modern_release_2213.py --verify-only
+python tools/build_modern_release_2214.py
+python tools/build_modern_release_2214.py --verify-only
 ```
 
-输出：`dist-2.2.13-modern-verified/<哈希前缀>/War3ReforgedTrainer-v2.2.13-Web.exe`。
+输出：`dist-2.2.14-modern-verified/<哈希前缀>/War3ReforgedTrainer-v2.2.14-Web.exe`。
 
 [验证记录](docs/VALIDATION.json)

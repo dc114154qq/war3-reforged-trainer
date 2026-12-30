@@ -62,7 +62,7 @@ def _released_skill_failure(exc, rawcode, level):
         report.get('request', {}).get('rawcode') == rawcode
         and report.get('request', {}).get('action') == 1
         and report.get('request', {}).get('level') == level
-        and status.get('error') in (25, 26, 29, 34, 35, 36, 37)
+        and status.get('error') in (25, 26, 29, 34, 35, 36, 37, 38)
         and dispatch.get('callback_exited') is True
         and dispatch.get('cleanup_verified') is True
         and verification.get('cleanup_complete') is True
@@ -70,7 +70,7 @@ def _released_skill_failure(exc, rawcode, level):
     )
 
 
-def run_indexed_bundle(host, bundle):
+def run_indexed_bundle(host, bundle, *, apply_entry=None):
     from war3_error_messages import describe_error
     from war3_game_session import GameSession, SessionError
     from war3_services.operation_trace import SkillTrace, active_trace
@@ -95,7 +95,10 @@ def run_indexed_bundle(host, bundle):
                 trace.record('bundle_entry_begin', index=index, rawcode=rawcode,
                              level=level, successful_changed=changed)
             try:
-                result = host.ability_batch_24268(rawcode, 1, level)
+                if apply_entry is None:
+                    result = host.ability_batch_24268(rawcode, 1, level)
+                else:
+                    result = apply_entry(rawcode, level)
             except Exception as exc:
                 if not _released_skill_failure(exc, rawcode, level):
                     if trace is not None:

@@ -1,12 +1,18 @@
 [中文](README.md) | [English](README.en.md)
 
-# Warcraft III 3.0 Trainer · 2.2.13
+# Warcraft III 3.0 Trainer · 2.2.14
 
 A Warcraft-style desktop interface for editing units, abilities, items, and resources, with batch editing. Save and restore equipment, talents, and items from 30-slot backpacks for one hero or all selected heroes. Loadouts can be imported and exported. Prepare map definitions, extract saves, search and export custom objects and upgrades, or embed classic HKE menus into map copies for independent in-game use.
 
 ## Download and run
 
-Download the EXE from the [website](https://twomengxi.xyz/trainer/?lang=en) or [GitHub Release](https://github.com/dc114154qq/war3-reforged-trainer/releases/tag/v2.2.13). Enter a map, select a unit and connect.
+Download the EXE from the [website](https://twomengxi.xyz/trainer/?lang=en) or [GitHub Release](https://github.com/dc114154qq/war3-reforged-trainer/releases/tag/v2.2.14). Enter a map, select a unit and connect.
+
+Open Elephant → Agua’s tools to save unit or building stats and bind a production building or buildings to upgrade. Nearby new units of the same type may also match.
+
+Classic actions include hidden auras and passives. Ashen Verdict currently requires Warcraft 3.0.1.24371 with local files enabled. Move the cursor onto the map within three seconds of clicking.
+
+Starting with 2.2.14, the top bar offers an update when a newer release is available. The trainer verifies and opens the new executable in the same folder. The old file remains available.
 
 In Selected Unit or Batch Edit, find Attack 2 base interval/cooldown under Attack and enter a value in seconds. If weapon 2 is configured but disabled, the new cooldown applies when the game enables it.
 
@@ -22,18 +28,17 @@ Switching sections retains catalogue position, search, and filters. Global hotke
 
 ## Build from source
 
-Use Windows x64, Python 3.12, Node.js 22 and Visual Studio x64 Developer PowerShell with clang. Build the bridge for production and upgrade templates locally. The helper verifies the other pinned native dependencies.
+Windows x64, Python 3.12 and Node.js 22. The helper downloads and verifies pinned native components and Microsoft setup dependencies.
 
 ```powershell
 python -m pip install -r requirements-build.txt
-python tools/prepare_build_baseline_2213.py
+python tools/prepare_build_baseline_2214.py
 npm ci --prefix frontend
 npm run build --prefix frontend
-./tools/build_engine_bridge.ps1
-python tools/build_modern_release_2213.py --bridge-image tools/war3_bridge_24268.dll
-python tools/build_modern_release_2213.py --verify-only
+python tools/build_modern_release_2214.py
+python tools/build_modern_release_2214.py --verify-only
 ```
 
-Output: `dist-2.2.13-modern-verified/<hash-prefix>/War3ReforgedTrainer-v2.2.13-Web.exe`.
+Output: `dist-2.2.14-modern-verified/<hash-prefix>/War3ReforgedTrainer-v2.2.14-Web.exe`.
 
 [Validation](docs/VALIDATION.json)

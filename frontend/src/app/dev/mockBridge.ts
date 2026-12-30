@@ -257,6 +257,7 @@ const HOTKEY_SPECS: [string, string][] = [
   ['fullscreen_swarm', 'Alt+I  全屏腐臭蜂群'],
   ['fullscreen_clap', 'Alt+O  全屏雷霆一击'],
   ['fullscreen_monsoon', 'Alt+P  全屏季风'],
+  ['fullscreen_verdict', 'Ctrl+Shift+J  全屏灰烬审判（全屏秒杀）'],
   ['fullscreen_starfall', 'Alt+A  全屏群星陨落'],
   ['fullscreen_forked', 'Alt+S  全屏叉状闪电'],
   ['fullscreen_auto', 'Alt+D  全屏自动特效攻击'],
@@ -298,6 +299,7 @@ const DANGEROUS = new Set(['kill_unit', 'explode_unit', 'drop_inventory', 'kill_
 const COMBAT = new Set(['instant_move', 'kill_unit', 'explode_unit', 'clone_unit', 'clone_to_self', 'take_control', 'mass_clone', 'kill_owner_units'])
 const WORLD = new Set(['reveal_map', 'hide_map', 'toggle_game_pause', 'end_game', 'rapid_build', 'instant_victory', 'game_speed', 'add_resources'])
 DANGEROUS.add('unit_model')
+DANGEROUS.add('fullscreen_verdict')
 COMBAT.add('unit_model')
 const hotkeys: HotkeyItem[] = HOTKEY_SPECS.map(([name, spec], i) => {
   const [key, ...rest] = spec.split(/\s+/)

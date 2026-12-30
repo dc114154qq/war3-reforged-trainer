@@ -51,7 +51,7 @@ DEPENDENCIES = {
     "camera": NATIVE, "position": NATIVE, "position_target": NATIVE,
     "terrain": NATIVE, "equipment": EQUIPMENT, "equipment_probe": EQUIPMENT,
     "cooldown_probe": NATIVE, "extension": EQUIPMENT | TALENTS,
-    "map_bounds": NATIVE,
+    "map_bounds": NATIVE, "ashen_verdict": NATIVE,
     # External reads / writes and continuous services also participate.
     "basic_fields": FIELDS,
     "property_write": PROPERTY_IDENTITY | {"layouts.property."+value for value in PROPERTY_FIELDS.values()},

@@ -60,7 +60,8 @@ static uint32_t BridgeAbilityFieldRead(AbilityFieldWork *w, uint64_t ability,
     uint64_t result;
     int32_t index = (int32_t)w->level - 1;
     if (field->scope == 0u) {
-        if (field->kind == 0u) result = w->get_boolean_field(ability, field->field_id);
+        /* Warcraft returns a boolean in AL. The other register bits may be stale. */
+        if (field->kind == 0u) result = (uint8_t)w->get_boolean_field(ability, field->field_id);
         else if (field->kind == 1u) result = w->get_integer_field(ability, field->field_id);
         else result = w->get_real_field(ability, field->field_id);
     } else {

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { HoldToConfirm, Icon, TextField, announce, cx, type IconName } from '../../../ds'
+import { HoldToConfirm, Icon, Select, TextField, announce, cx, type IconName } from '../../../ds'
 import { api } from '../../../lib/api'
 import { useCatalogName } from '../../state/catalog'
 import { useCommandCard } from '../../state/commands'
@@ -7,6 +7,7 @@ import { useParams } from '../../state/params'
 import { useSystem } from '../../state/system'
 import { fill, useT } from '../../i18n'
 import { PageBody, usePending } from '../common/Layout'
+import { VerdictButton } from './VerdictButton'
 import s from './ElephantPage.module.css'
 
 /** Values shown until the backend reports its own (2.1.22 defaults). */
@@ -110,6 +111,8 @@ export default function ElephantPage() {
           <div className={s.danger}>
             <HoldToConfirm icon="kill" size="sm" disabled={!connected} onConfirm={() => act('kill_owner_units', '秒杀该玩家全部单位')}>{t('按住秒杀该玩家全部单位')}</HoldToConfirm>
           </div>
+          <div className={s.danger}><VerdictButton /></div>
+          <p className={s.lead}>{t('点击后有 3 秒把鼠标移到游戏地图内。对全图敌方非建筑单位造成 99999 点伤害。')}</p>
         </Group>
 
         <Group title={t('召唤与物品')}>
@@ -143,6 +146,9 @@ export default function ElephantPage() {
           </div>
         </Group>
 
+        <HiddenSkillGroup connected={connected} kind="aura" />
+        <HiddenSkillGroup connected={connected} kind="passive" />
+
         <Group title={t('科技与经验')}>
           <div className={s.params}>
             <Param name="tech_rawcode" label={t('科技 ID')} value={p('tech_rawcode')} kind="upgrade" placeholder="Rhme" />
@@ -156,6 +162,63 @@ export default function ElephantPage() {
         </Group>
       </div>
     </PageBody>
+  )
+}
+
+const AURAS = [
+  ['AHad', '专注光环（虔诚）', 3], ['AHab', '辉煌光环', 3], ['AOr2', '耐久光环（坚韧）', 4],
+  ['AUau', '邪恶光环', 3], ['AUav', '吸血光环', 3], ['AEar', '强击光环', 3],
+  ['AEah', '荆棘光环', 3], ['Aabr', '荒芜光环', 1], ['ACac', '统御光环', 1],
+] as const
+
+const PASSIVES = [
+  ['AHbh', '猛击', 3], ['AOcr', '致命一击', 3], ['Acdb', '醉拳', 4], ['ACce', '顺劈斩', 1],
+  ['ACes', '闪避', 1], ['ACrn', '重生', 1], ['ACpv', '粉碎', 1],
+] as const
+
+function HiddenSkillGroup({ connected, kind }: { connected: boolean; kind: 'aura' | 'passive' }) {
+  const t = useT()
+  const { pending, run } = usePending()
+  const passive = kind === 'passive'
+  const skills = passive ? PASSIVES : AURAS
+  const [code, setCode] = useState<string>(skills[0][0])
+  const [level, setLevel] = useState(1)
+  const [message, setMessage] = useState('')
+  const limit = skills.find(([id]) => id === code)?.[2] ?? 1
+  const busy = !!pending[kind]
+  const edit = (remove: boolean, all = false) => void run(kind, async () => {
+    setMessage('')
+    const action = passive ? (remove ? 'remove_passive' : 'apply_passive') : (remove ? 'remove_aura' : 'apply_aura')
+    const result = await api.executeElephantAction(action, {
+      code: all ? 'all' : code, level,
+    })
+    const counts = result?.[kind]
+    if (!result?.success || !counts) return
+    const summary = fill(t('已修改 {changed} 项，等级相同 {unchanged} 项，跳过 {skipped} 项，失败 {failed} 项。'), counts)
+    setMessage(summary)
+    announce(summary)
+  })
+  return (
+    <Group title={passive ? t('隐藏被动') : t('隐藏光环')}>
+      <p className={s.lead}>{passive
+        ? t('跳过单位原有的同 ID 技能，只能更新或移除本次连接添加的被动。')
+        : t('保留光环效果，隐藏技能栏按钮。跳过单位原有的同 ID 技能，只能更新或移除本次连接添加的光环。')}</p>
+      <div className={s.params}>
+        <Select label={passive ? t('被动类型') : t('光环类型')} value={code} disabled={busy}
+          options={skills.map(([value, name]) => ({ value, label: t(name) + ' · ' + value }))}
+          onChange={e => { setCode(e.target.value); setLevel(1); setMessage('') }} />
+        <Select label={t('等级')} value={level} disabled={busy || limit === 1}
+          options={Array.from({ length: limit }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))}
+          onChange={e => { setLevel(Number(e.target.value)); setMessage('') }} />
+      </div>
+      <div className={s.params}>
+        <Tile compact icon="add-ability" label={passive ? t('添加或更新被动') : t('添加或更新光环')} disabled={!connected || busy} onPress={() => edit(false)} />
+        <Tile compact icon="remove" label={passive ? t('移除被动') : t('移除光环')} disabled={!connected || busy} onPress={() => edit(true)} />
+        <Tile compact icon="level-up" label={passive ? t('全被动满级') + t('（不会显示但有实际效果）') : t('全部加到满级')} disabled={!connected || busy} onPress={() => edit(false, true)} />
+        <Tile compact icon="remove" label={passive ? t('清除已加被动') : t('清除已加光环')} disabled={!connected || busy} onPress={() => edit(true, true)} />
+      </div>
+      {(busy || message) && <p role="status" className={s.lead}>{busy ? (passive ? t('正在处理被动…') : t('正在处理光环…')) : message}</p>}
+    </Group>
   )
 }
 

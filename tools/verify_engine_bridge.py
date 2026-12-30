@@ -49,6 +49,7 @@ def main() -> None:
         b"BridgeHeroAttributesQuery",
         b"BridgeAttackSpeedQuery",
         b"BridgeAbilityQuery",
+        b"BridgeAshenVerdictQuery",
         b"BridgeAbilityFieldQuery",
         b"BridgeUnitFieldQuery",
         b"BridgeProductionTemplateQuery",
@@ -92,7 +93,7 @@ def main() -> None:
     marker(b"bridge_callback_lifecycle_abi", (0x2426804a, 216, 32))
     marker(b"hero_attributes_batch_abi", (0x24268030, 216, 1144))
     marker(b"attack_speed_batch_abi", (0x24268032, 216, 640))
-    marker(b"ability_batch_abi", (0x24268076, 216, 58856))
+    marker(b"ability_batch_abi", (0x24268089, 216, 58920))
     marker(b"ability_field_batch_abi", (0x24268021, 216, 7688))
     if b'BridgeAbilityDefinitionQuery' in exports:
         marker(b'ability_definition_abi', (0x242680a1, 216, 1056))
@@ -118,6 +119,7 @@ def main() -> None:
     marker(b"world_effect_batch_abi", (0x24268028, 216, 656))
     marker(b"world_cast_abi", (0x24268048, 216, 760))
     marker(b"direct_cast_abi", (0x2426806d, 216, 58360))
+    marker(b"ashen_verdict_abi", (0x2426808E, 216, 456))
     marker(b"game_speed_abi", (0x24268051, 216, 104))
     marker(b"spawn_batch_abi", (0x24268018, 216, 128))
     marker(b"mouse_batch_abi", (0x24268019, 216, 128))

@@ -365,6 +365,15 @@ _FR_TRANSLATIONS = {
     '删除全部技能': 'Retirer toutes les compétences',
     '移动选中单位': 'Déplacer les unités sélectionnées',
     '添加全光环': 'Ajouter toutes les auras',
+    '添加或更新光环': 'Ajouter ou modifier',
+    '移除光环': 'Retirer l’aura',
+    '请选择光环': 'Choisissez une aura',
+    '添加或更新被动': 'Ajouter ou modifier le passif',
+    '移除被动': 'Retirer le passif',
+    '请选择被动技能': 'Choisissez une compétence passive',
+    '被动技能等级超出可选范围': 'Niveau de compétence passive invalide',
+    '光环等级超出可选范围': 'Niveau d’aura invalide',
+    '选中单位已变化，请重新读取': 'La sélection a changé. Relisez les unités.',
     '添加全被动': 'Ajouter tous les passifs',
     '添加六神器': 'Ajouter six artefacts',
     '施加减益': 'Appliquer des affaiblissements',
@@ -684,6 +693,14 @@ _FR_TRANSLATIONS = {
     '请单独选择所需类型的单位或建筑。': 'Sélectionnez uniquement les unités ou bâtiments du type requis.',
     '处理生产与升级模板': 'Gérer les modèles de production et d’amélioration',
     '更新修改器': 'Mettre à jour le programme',
+    '全屏灰烬审判（全屏秒杀）': 'Verdict des cendres (élimination sur toute la carte)',
+    '灰烬审判特效文件校验失败，请重新下载修改器': 'Le modèle du Verdict des cendres est incorrect. Téléchargez à nouveau le programme.',
+    '无法确定当前魔兽的本地资源目录': 'Dossier des ressources locales de cette installation de Warcraft introuvable.',
+    '灰烬审判特效目录已有不同的同名文件，请检查 War3Trainer 目录': 'Un autre fichier porte le nom du modèle du Verdict des cendres. Vérifiez le dossier War3Trainer.',
+    '请把鼠标移到游戏地图内再施放灰烬审判': 'Placez le curseur sur la carte avant de lancer le Verdict des cendres.',
+    '地图范围超过灰烬审判可用上限': 'La taille de la carte dépasse la portée maximale du Verdict des cendres.',
+    '灰烬审判特效目前支持魔兽 3.0.1.24371': 'Les effets du Verdict des cendres nécessitent actuellement Warcraft 3.0.1.24371.',
+    '灰烬审判需要魔兽开启本地文件读取，开启后请重启游戏': 'Activez la lecture des fichiers locaux dans Warcraft et redémarrez le jeu pour utiliser le Verdict des cendres.',
     '游戏已暂停': 'Partie en pause',
     '游戏已恢复': 'Partie reprise',
     '选中单位已暂停': 'Unité sélectionnée en pause',
@@ -1892,6 +1909,13 @@ _FR_TRANSLATIONS = {
 # French for English texts that the code writes directly next to their Chinese version
 # (error explanations, operation names, editor field names); see ui_text_choice.
 _FR_FROM_ENGLISH = {
+    'The game could not identify the player or create the target group.': 'Impossible d’identifier le joueur ou de créer le groupe de cibles.',
+    'The game could not prepare the invisible caster or add Monsoon.': 'Impossible de préparer le lanceur invisible ou de lui ajouter Mousson.',
+    'Ashen Verdict failed its radius, damage or duration check.': 'Échec de la vérification du rayon, des dégâts ou de la durée du Verdict des cendres.',
+    'The Ashen Verdict game timer failed.': 'Échec du chronomètre du Verdict des cendres.',
+    'Some Ashen Verdict targets or effects could not be confirmed.': 'Certaines cibles ou certains effets du Verdict des cendres n’ont pas pu être confirmés.',
+    'Ashen Verdict was interrupted. Check the game before casting again.': 'Verdict des cendres interrompu. Vérifiez la partie avant de relancer le sort.',
+    'Ashen Verdict could not clean up the temporary caster or target group.': 'Impossible de supprimer le lanceur temporaire ou le groupe de cibles du Verdict des cendres.',
     'Close trainer': 'Fermer le trainer',
     'Receive desktop messages': 'Recevoir les messages du bureau',
     'Read connection status': 'Lire l’état de la connexion',
@@ -2917,6 +2941,7 @@ _FR_TRANSLATIONS.update({
 
 # Exception messages built with an f-string, keyed like _EN_ERROR_TEMPLATES.
 _FR_ERROR_TEMPLATES = {
+    '灰烬审判已施放，首击目标 {0} 个，确认击杀 {1} 个': 'Verdict des cendres lancé. Cibles au premier coup : {0}. Éliminations confirmées : {1}.',
     '快捷键重复：{0}（{1} / {2}）': 'Raccourci déjà attribué : {0} ({1} / {2})',
     '内部智力写入函数地址不可执行：0x{0}': 'L’adresse de la fonction interne d’écriture de l’intelligence n’est pas exécutable\xa0: 0x{0}',
     '内部智力读取函数地址不可执行：0x{0}': 'L’adresse de la fonction interne de lecture de l’intelligence n’est pas exécutable\xa0: 0x{0}',

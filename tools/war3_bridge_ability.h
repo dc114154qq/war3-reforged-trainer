@@ -13,10 +13,17 @@ typedef struct AbilityWork {
     uint32_t (*ability_id)(uint64_t);
     uint64_t (*ability_index)(uint64_t,int32_t);
     BridgeAbilityWitness witness[24];
+    uint8_t (*get_flag)(uint64_t,uint32_t);
+    uint8_t (*set_flag)(uint64_t,uint32_t,uint32_t);
+    void (*disable)(uint64_t,uint32_t,uint32_t,uint32_t);
+    void (*hide)(uint64_t,uint32_t,uint32_t);
+    uint64_t expected_aura;
+    uint32_t aura_unit_type, buff_code;
+    uint64_t expected_buff, owned_buff;
     BridgeNativeJournal journal;
 } AbilityWork;
-_Static_assert(sizeof(AbilityWork)==58856,"AbilityWork ABI");
-__declspec(dllexport) const uint32_t ability_batch_abi[3]={0x24268076u,216u,58856u};
+_Static_assert(sizeof(AbilityWork)==58920,"AbilityWork ABI");
+__declspec(dllexport) const uint32_t ability_batch_abi[3]={0x24268089u,216u,58920u};
 /* Profile-bound evidence: 24268+0x4bc / 24323+0x4dc read a null address
    AFTER its level mutation. R15 is not stable at handler entry, so it is not
    part of the gate. Do not patch the game or resume at a guessed RIP. Unwind
@@ -158,11 +165,63 @@ static int BridgeEnsureUnitAbility(AbilityWork*w,uint64_t unit,uint32_t index,in
     return BridgeEnsureUnitAbilityNative(w->get_ability,w->ability_index,w->ability_id,w->add,w->get_level,w->set_level,
         unit,w->rawcode,desired,&w->witness[index]);
 }
+static int BridgeAuraIsItem(AbilityWork *w, uint64_t ability) {
+    uint32_t event = BridgeJournalBegin(38, ability, 0x61697465u, 0, 0);
+    return BridgeJournalEnd(event, w->get_flag(ability, 0x61697465u)) != 0;
+}
+
+/* Refresh the game-owned aura without adding another hide reference on a level change. */
+static void BridgeAuraDisable(AbilityWork *w, uint64_t unit, uint32_t disabled) {
+    uint32_t event = BridgeJournalBegin(40, unit, w->rawcode, disabled, disabled);
+    w->disable(unit, w->rawcode, disabled, disabled);
+    BridgeJournalEnd(event, 0);
+}
+static uint64_t BridgeSelfBuff(AbilityWork *w, uint64_t unit) {
+    uint64_t buff = BridgeObservedUnitAbility(w->get_ability, unit, w->buff_code);
+    return buff && BridgeObservedAbilityId(w->ability_id, buff) == w->buff_code ? buff : 0;
+}
+static int BridgeApplyAura(AbilityWork *w, uint64_t unit, BridgeAbilityWitness *witness, int can_claim) {
+    uint64_t ability = witness->after_handle;
+    if (!ability || (w->expected_aura ? ability != w->expected_aura : !witness->add_return)) return 34;
+    if (!BridgeAuraIsItem(w, ability)) {
+        uint32_t event = BridgeJournalBegin(39, ability, 0x61697465u, 1, 0);
+        if (!BridgeJournalEnd(event, w->set_flag(ability, 0x61697465u, 1)) || !BridgeAuraIsItem(w, ability)) return 38;
+    }
+    /* A stronger prior buff can win even after lowering the source level.
+       Drop only the exact local instance that was absent before our add. */
+    __try {
+        BridgeAuraDisable(w, unit, 1);
+        if (w->expected_buff && BridgeSelfBuff(w,unit)==w->expected_buff) {
+            if (!BridgeObservedRemoveAbility(w->remove,unit,w->buff_code)) return 27;
+            can_claim=1;
+        }
+    }
+    __finally { BridgeAuraDisable(w, unit, 0); }
+    if (!w->expected_aura) {
+        uint32_t event = BridgeJournalBegin(41, unit, w->rawcode, 1, 0);
+        w->hide(unit, w->rawcode, 1);
+        BridgeJournalEnd(event, 0);
+    }
+    int error = 0;
+    if (BridgeFindUnitAbility(w->get_ability,w->ability_index,w->ability_id,unit,w->rawcode,&error) != ability || error ||
+        BridgeObservedLevel(w->get_level,unit,w->rawcode) != (int32_t)w->target || !BridgeAuraIsItem(w, ability)) return 38;
+    if (can_claim) w->owned_buff=BridgeSelfBuff(w,unit);
+    witness->activation |= 64u;
+    return 0;
+}
 static uint64_t BridgeAbilityQueryBody(void) {
     AbilityWork *w=(AbilityWork *)g_dispatch->work;
     uint64_t count,unit;
     uint32_t i;
     if (!w) return 0;
+    if (w->hide || w->disable || w->set_flag || w->get_flag || w->expected_aura) {
+        if (!w->hide || !w->disable || !w->set_flag || !w->get_flag || !w->target_unit ||
+            (w->expected_buff && (!w->buff_code || !w->expected_aura)) ||
+            w->buff_code==w->rawcode || !w->aura_unit_type || w->owned_buff ||
+            !((w->action==1 && w->target && w->target<=4) || (w->action==2 && w->expected_aura))) {
+            w->error=20;return 0;
+        }
+    }
     if (g_dispatch->tls_value!=w->expected_tls || !w->rawcode || w->action>5 || w->target>100000 ||
         ((w->action==3 || w->action==4) && !w->target) ||
         ((w->action==0 || w->action==2 || w->action==5) && w->target) ||
@@ -203,12 +262,24 @@ static uint64_t BridgeAbilityQueryBody(void) {
         if (BridgeObservedUnitType(w->selection.unit_type_id,unit)!=w->selection.rows[i].rawcode || BridgeObservedLevel(w->get_level,unit,w->rawcode)!=before ||
             BridgeFindUnitAbility(w->get_ability,w->ability_index,w->ability_id,unit,w->rawcode,&lookup_error)!=w->witness[i].before_handle ||
             lookup_error) {w->error=24;return count;}
+        if (w->hide && (w->selection.rows[i].rawcode != w->aura_unit_type ||
+                w->witness[i].before_handle != w->expected_aura ||
+                (w->expected_aura ? before<=0 || !BridgeAuraIsItem(w, w->expected_aura) : before!=0))) {
+            w->error=24;return count;
+        }
+        /* Only claim a new self-buff created synchronously by this add.
+           Existing buffs (including those from nearby allies) are left alone. */
+        /* Ordinary passives have no aura buff to inspect or remove. */
+        int can_claim = w->hide && w->buff_code && !w->expected_aura &&
+            !BridgeObservedUnitAbility(w->get_ability,unit,w->buff_code) &&
+            !BridgeObservedLevel(w->get_level,unit,w->buff_code);
         __try {
             if (w->action==1 || w->action==4) {
                 BridgeJournalPhase(3);
                 w->error=100+i;
                 int error=BridgeEnsureUnitAbility(w,unit,i,w->action==4 && before>0 ? before : (int32_t)w->target);
                 captured=w->witness[i].after_handle;
+                if (!error && w->hide) error=BridgeApplyAura(w,unit,&w->witness[i],can_claim);
                 if(error){w->error=(uint32_t)error;return count;}
                 w->error=0;
                 if(!before || (w->target && before!=(int32_t)w->target && w->action==1))++w->changed;
@@ -227,6 +298,13 @@ static uint64_t BridgeAbilityQueryBody(void) {
             if (w->action==2 && (w->witness[i].before_handle || before>0)) {
                 BridgeJournalPhase(4);
                 if (!BridgeObservedRemoveAbility(w->remove,unit,w->rawcode)) {w->error=27;return count;}
+                if (w->hide && w->expected_buff &&
+                    !BridgeObservedLevel(w->get_level, unit, w->rawcode) &&
+                    BridgeObservedUnitType(w->selection.unit_type_id,unit)==w->aura_unit_type &&
+                    BridgeSelfBuff(w,unit)==w->expected_buff) {
+                    BridgeObservedRemoveAbility(w->remove,unit,w->buff_code);
+                    if (BridgeSelfBuff(w,unit)==w->expected_buff) w->error=27;
+                }
                 ++w->changed;
             }
             if (w->action==5) {
@@ -248,6 +326,15 @@ static uint64_t BridgeAbilityQueryBody(void) {
             if (w->error>=300 && w->error<324) w->intermediate[i]=BridgeObservedLevel(w->get_level,unit,w->rawcode);
             /* Diagnostic action restores only an ability that was absent. */
             uint64_t current=BridgeFindUnitAbility(w->get_ability,w->ability_index,w->ability_id,unit,w->rawcode,&lookup_error);
+            if (w->hide && w->action==1 && w->error && current) {
+                if (lookup_error || current!=w->witness[i].after_handle ||
+                    BridgeObservedUnitType(w->selection.unit_type_id,unit)!=w->selection.rows[i].rawcode) w->error=28;
+                else if (!before && w->witness[i].add_return) {
+                    if (!BridgeObservedRemoveAbility(w->remove,unit,w->rawcode)) w->error=28;
+                } else if (before && current==w->expected_aura && BridgeObservedLevel(w->get_level,unit,w->rawcode)!=before) {
+                    if (BridgeSetAbilityLevelChecked(w,unit,before)!=before) w->error=28;
+                }
+            }
             if (w->action==4 && !before && current) {
                 if(w->witness[i].before_handle){
                     if(lookup_error || current!=w->witness[i].before_handle ||
@@ -259,6 +346,10 @@ static uint64_t BridgeAbilityQueryBody(void) {
             w->rows[i].after=BridgeObservedLevel(w->get_level,unit,w->rawcode);
             w->witness[i].after_handle=BridgeFindUnitAbility(w->get_ability,w->ability_index,w->ability_id,unit,w->rawcode,&lookup_error);
             if(lookup_error && !w->error)w->error=(uint32_t)lookup_error;
+        }
+        if (w->hide && w->error) {
+            if (w->action==1 && (w->rows[i].after!=before || w->witness[i].after_handle!=w->expected_aura)) w->error=28;
+            return count;
         }
         if ((w->action==0 && w->rows[i].after!=before) ||
             (w->action==1 && w->rows[i].after!=(w->target ? (int32_t)w->target : before ? before : 1)) ||

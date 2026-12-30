@@ -25,6 +25,16 @@ _GROUPS = {
         ((7, 8), _READBACK_FIELD),
         ((10,), ('请单独选择所需类型的单位或建筑。', 'Select only units or buildings of the required type.')),
     ),
+    'ashen_verdict': (
+        ((1,), _REQUEST),
+        ((2,), ('游戏未能确认当前玩家或创建目标组。', 'The game could not identify the player or create the target group.')),
+        ((3,), ('游戏未能创建隐形施法单位或添加季风。', 'The game could not prepare the invisible caster or add Monsoon.')),
+        ((4,), ('灰烬审判的范围、伤害或持续时间未通过核对。', 'Ashen Verdict failed its radius, damage or duration check.')),
+        ((5,), ('灰烬审判的持续时间计时失败。', 'The Ashen Verdict game timer failed.')),
+        ((6,), ('灰烬审判的目标处理或特效未能全部确认。', 'Some Ashen Verdict targets or effects could not be confirmed.')),
+        ((7,), ('游戏在施放灰烬审判时中断，请先查看战局。', 'Ashen Verdict was interrupted. Check the game before casting again.')),
+        ((8,), ('灰烬审判的临时单位或目标组清理失败。', 'Ashen Verdict could not clean up the temporary caster or target group.')),
+    ),
     'extension': (
         ((220,), _REQUEST), ((221,), _SELECTION),
         ((223,), ('游戏没有把指定物品创建到英雄身上。请核对物品代码和物品栏状态。', 'The game did not create the requested item on the hero. Check the item code and inventory state.')),
@@ -70,6 +80,7 @@ _GROUPS = {
     ),
     'ability_definition': (((710,), _REQUEST), ((711,), ('本次查询提交的技能编号或查询记录无效。请核对技能代码后重试。', 'The submitted ability ID or query row was invalid. Check the ability code and try again.'))),
     'ability': (
+        ((38,), _REJECT_FIELD),
         ((20,), _REQUEST), ((21,), _SELECTION), ((22,), _IDENTITY), ((32,), _TARGET),
         ((23, 24), ('单位的技能实例与读取到的技能等级或请求编号对不上。请重新读取该单位和技能。', 'The unit’s ability instance does not match the observed level or requested ID. Reload the unit and ability.')),
         ((26, 33), ('游戏没有保留请求的技能等级。请重新读取实际等级，确认它是否在该技能支持的范围内。', 'The game did not retain the requested ability level. Read the live level and check the ability’s supported range.')),

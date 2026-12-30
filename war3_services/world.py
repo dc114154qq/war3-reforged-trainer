@@ -2,6 +2,22 @@
 from war3_selection_protocol import SIGNATURES
 
 class WorldService:
+    def ashen_verdict(self, x, y, radius, *, state=None, ref=None):
+        from war3_ashen_verdict_protocol import SIGNATURES, build_work, decode_work
+        from war3_game_session import UnitRef
+
+        def build(entries, tls):
+            session = self.session
+            if state is not None:
+                if (type(ref) is not UnitRef or ref.epoch != session.epoch or ref.session != session.identity or
+                        ref.handle.value != state['unit_full'] or ref.address.value != state['unit_address']):
+                    raise ValueError('Stale Ashen Verdict caster')
+            resolver = session.identity.module_base + session.profile.section('addresses')['unit_resolver']
+            return build_work(entries, tls, x, y, radius, resolver=resolver, state=state)
+
+        return self._execute('ashen_verdict', tuple(name for name, _ in SIGNATURES),
+                             build, decode_work, dict(x=x, y=y, radius=radius, previous=state and state['pulse']))
+
     def game_speed(self, action=0, target=2, *, expected_epoch=None):
         from war3_game_speed_protocol import SIGNATURES, build_work, decode_work
         def build(entries,tls):

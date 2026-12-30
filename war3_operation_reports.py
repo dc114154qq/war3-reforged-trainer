@@ -5,6 +5,7 @@ import struct
 # not affect write, continuation or cleanup decisions in the engine.
 _EXTRA_FAILURE_WORDS = {
     'production_template': (7540, 7536, 7548),
+    'ashen_verdict': (332, 336, 340),
     'unit_field':             (608, 604, 612),
     'unit_field_hero_int':    (608, 604, 612),
     'ability_definition':     (20, 24, None),

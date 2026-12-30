@@ -495,6 +495,7 @@ BOOL WINAPI DllMain(HINSTANCE module,DWORD reason,LPVOID reserved) {
 #include "war3_bridge_world.h"
 #include "war3_bridge_game_speed.h"
 #include "war3_bridge_spawn.h"
+#include "war3_bridge_ashen_verdict.h"
 #include "war3_bridge_mouse.h"
 #include "war3_bridge_screen.h"
 #include "war3_bridge_camera.h"

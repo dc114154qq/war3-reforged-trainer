@@ -41,6 +41,8 @@ _ACTION_TITLES = {
         'take_control':'接管单位','kill_unit':'杀死单位','explode_unit':'爆炸单位','remove_unit':'移除单位',
         'kill_owner_units':'消灭同属主单位','create_unit':'创建或复制单位','add_item':'添加物品',
         'unit_model':'更换单位模型',
+        'apply_aura':'添加或更新光环','remove_aura':'移除光环',
+        'apply_passive':'添加或更新被动','remove_passive':'移除被动',
         'clear_inventory':'清空物品栏','add_ability':'添加技能','remove_ability':'删除技能',
         'set_ability_level':'修改技能等级','set_tech':'修改科技等级','set_xp_rate':'修改经验倍率',
     },
@@ -1086,6 +1088,12 @@ class DesktopBridgeApi:
                 self.app.elephant_clear_inventory()
 
             # Abilities
+            elif action_name in ('apply_aura', 'remove_aura', 'apply_passive', 'remove_passive'):
+                passive = action_name.endswith('_passive')
+                counts = self.app.elephant_edit_auras(params.get('code'), params.get('level'),
+                                                      remove=action_name.startswith('remove_'), passive=passive)
+                self._mark_units_changed()
+                return {'success': True, 'action': action_name, 'passive' if passive else 'aura': counts}
             elif action_name == "add_ability":
                 rawcode = params.get("rawcode", "")
                 if rawcode:

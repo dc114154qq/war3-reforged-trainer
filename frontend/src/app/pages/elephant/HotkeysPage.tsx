@@ -7,6 +7,7 @@ import { useCommandCard } from '../../state/commands'
 import { useSystem } from '../../state/system'
 import { fill, useT } from '../../i18n'
 import { usePending } from '../common/Layout'
+import { VerdictButton } from './VerdictButton'
 import s from './HotkeysPage.module.css'
 
 type Category = 'all' | HotkeyItem['category']
@@ -113,12 +114,14 @@ export default function HotkeysPage() {
    * every render and remount the inputs inside it while typing.
    */
   const card = (h: HotkeyItem, children?: ReactNode, wide = false) => (
-    <li key={h.name} className={s.card} data-enabled={h.enabled || undefined} data-danger={h.isDangerous || undefined} data-wide={wide || undefined}>
+    <li key={h.name} className={s.card} data-enabled={h.enabled || undefined} data-danger={h.isDangerous || undefined} data-wide={wide || h.name === 'fullscreen_verdict' || undefined}>
       <div className={s.cardTop}>
         <Checkbox label="" aria-label={fill(t('启用 {name}'), { name: t(h.label) })} checked={h.enabled} onChange={() => void toggle(h)} className={s.check} />
         <span className={s.labelText} title={t(h.label)}>{t(h.label)}</span>
         {h.isDangerous && <span className={s.dangerTag}>{t('慎用')}</span>}
-        <Button size="sm" className={s.fire} disabled={!connected || pending[`fire-${h.name}`]} onClick={() => void trigger(h)}>{t('触发')}</Button>
+        {h.name === 'fullscreen_verdict' ? <VerdictButton compact /> : (
+          <Button size="sm" className={s.fire} disabled={!connected || pending[`fire-${h.name}`]} onClick={() => void trigger(h)}>{t('触发')}</Button>
+        )}
       </div>
       <div className={s.cardBottom}>
         <button type="button" className={s.keys} onClick={() => setEditing(h)}
@@ -128,6 +131,8 @@ export default function HotkeysPage() {
         </button>
         {children}
       </div>
+      {h.name === 'all_passives' && <span className={s.passiveNote}>{t('（不会显示但有实际效果）')}</span>}
+      {h.name === 'fullscreen_verdict' && <span className={s.passiveNote}>{t('点击触发后有 3 秒瞄准，按快捷键则在鼠标位置立即施放。')}</span>}
     </li>
   )
 

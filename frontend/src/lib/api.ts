@@ -1,3 +1,5 @@
+type HiddenSkillCounts = { changed: number; skipped: number; unchanged: number; failed: number }
+
 export interface GameTextsState {
   status: string
   jobId: string
@@ -194,7 +196,8 @@ export const api = {
   chooseDefinitionFolder: () => callApi<{success:boolean;path:string;cancelled:boolean}>('choose_definition_folder'),
   prewarmElephant: () => callApi<{ success: boolean; message?: string; error?: string }>('prewarm_elephant'),
   executeElephantAction: (actionName: string, params?: Record<string, any>) =>
-    callApi<{ success: boolean; action?: string; error?: string }>('execute_elephant_action', actionName, params),
+    callApi<{ success: boolean; action?: string; error?: string; aura?: HiddenSkillCounts; passive?: HiddenSkillCounts }>(
+      'execute_elephant_action', actionName, params),
 
   // 9. Artifact Plan
   getArtifactPlan: () => callApi<ArtifactPlanData>('get_artifact_plan'),

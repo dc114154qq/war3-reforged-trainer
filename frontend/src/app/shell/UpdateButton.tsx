@@ -39,7 +39,7 @@ export function UpdateButton() {
     : busy ? (update.source === 'site' ? t('官网') : 'GitHub') : t('点击更新')
   return (
     <Tooltip title={update.phase === 'failed' ? t('更新失败，请检查网络和目录写入权限后重试。')
-      : t('新版将保存到当前目录，校验通过后自动启动并关闭旧版。')}>
+      : t('校验通过后自动替换原文件并重启，原来的快捷方式仍可使用。')}>
       <button type="button" className={s.update} disabled={busy} onClick={() => void download()}>
         {label}<small>{update.phase === 'downloading' ? String(update.percent) + '%' : update.version}</small>
       </button>

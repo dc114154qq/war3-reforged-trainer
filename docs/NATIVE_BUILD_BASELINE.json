@@ -1,14 +1,14 @@
 {
-  "version": "2.2.14",
-  "artifact": "3DC2768D7DC8/War3ReforgedTrainer-v2.2.14-Web.exe",
-  "exe_sha256": "3DC2768D7DC8FF1F04B23DA463D522C370EFAF283036607666F63C97A0AB0647",
-  "exe_bytes": 33051673,
+  "version": "2.2.15",
+  "artifact": "2726F7C63069/War3ReforgedTrainer-v2.2.15-Web.exe",
+  "exe_sha256": "2726F7C6306906AD30D73A09A67AF464810508B4A524C266553ED3A5E7776C88",
+  "exe_bytes": 33122572,
   "bundled_sha256": {
-    "tools\\war3_bridge_24268.dll": "468D2B0AA507B381252C1BDA730099D8971A25CA8BD1B02329FEA99E94625EF2",
+    "tools\\war3_bridge_24268.dll": "A339985B7D510DE4D77503310505195A92BFC2D84C69C77044810C09501D58AB",
     "tools\\war3_mpq.dll": "6CD644F3C091C2FFF6430CBF612DBBF6657D8508941FBA2E925CAADFA7A04DA6",
     "tools\\war3_speed_clock.dll": "91FB4F87344EBA12EB21759EF426437601EFB93C256F6F82ADB22B92BCC2685E",
     "tools\\war3_talent_icon_display.dll": "54C0EDD2D639EB4AFD203D5A4222F13814A3ABD27BD694AACBA52545586DE386"
   },
   "kind": "published_dependency_baseline",
-  "carrier_url": "https://twomengxi.xyz/downloads/War3ReforgedTrainer-v2.2.14-3DC2768D7DC8.exe"
+  "carrier_url": "https://twomengxi.xyz/downloads/War3ReforgedTrainer-v2.2.15-2726F7C63069.exe"
 }

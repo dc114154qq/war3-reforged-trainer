@@ -128,6 +128,9 @@ class DesktopStartupMonitor:
             with self._lock:
                 if self._closed or self._failed:
                     return dict(accepted=False)
+                if not self._ready and os.environ.get('WAR3_UPDATE_READY'):
+                    from war3_update_install import confirm_startup
+                    confirm_startup()
                 self._ready = True
                 if self._timer:
                     self._timer.cancel()

@@ -21,6 +21,6 @@ const fr: Record<string, string> = {
   '正在启动': 'Démarrage',
   '官网': 'Site officiel',
   '更新失败，请检查网络和目录写入权限后重试。': 'Échec de la mise à jour. Vérifiez la connexion et les droits d’écriture du dossier avant de réessayer.',
-  '新版将保存到当前目录，校验通过后自动启动并关闭旧版。': 'La nouvelle version sera enregistrée dans ce dossier. Après vérification, elle démarrera et l’ancienne version se fermera.',
+  '校验通过后自动替换原文件并重启，原来的快捷方式仍可使用。': 'Après vérification, le programme sera remplacé au même emplacement et redémarrera. Vos raccourcis resteront valides.',
 }
 export default fr

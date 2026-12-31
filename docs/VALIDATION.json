@@ -1,10 +1,10 @@
 {
-  "version": "2.2.14",
-  "exe_sha256": "3dc2768d7dc8ff1f04b23da463d522c370efaf283036607666f63c97a0ab0647",
-  "production_inputs": 564,
-  "packaged_modules": 212,
+  "version": "2.2.15",
+  "exe_sha256": "2726f7c6306906ad30d73a09a67af464810508b4a524c266553ed3a5e7776c88",
+  "production_inputs": 565,
+  "packaged_modules": 213,
   "native_dlls_sha256": {
-    "tools\\war3_bridge_24268.dll": "468D2B0AA507B381252C1BDA730099D8971A25CA8BD1B02329FEA99E94625EF2",
+    "tools\\war3_bridge_24268.dll": "A339985B7D510DE4D77503310505195A92BFC2D84C69C77044810C09501D58AB",
     "tools\\war3_mpq.dll": "6CD644F3C091C2FFF6430CBF612DBBF6657D8508941FBA2E925CAADFA7A04DA6",
     "tools\\war3_speed_clock.dll": "91FB4F87344EBA12EB21759EF426437601EFB93C256F6F82ADB22B92BCC2685E",
     "tools\\war3_talent_icon_display.dll": "54C0EDD2D639EB4AFD203D5A4222F13814A3ABD27BD694AACBA52545586DE386"
@@ -13,15 +13,12 @@
   "hotkey_controls": 71,
   "panels": 18,
   "normal_safe_and_restricted_file_ui_verified": true,
-  "live_build": "3.0.1.24371",
-  "live_checks": [
-    "O60P template capture through desktop RPC, 39 fields",
-    "Ashen Verdict opening and second wave on isolated units, 420 HP to 0",
-    "hidden passive levels and removal read back on the same test map"
-  ],
-  "template_production_and_upgrade_verified_in_simulation": true,
-  "actual_training_and_upgrade_verified": false,
-  "website_and_github_download_fallback_verified": true,
-  "attack2_cooldown_dedicated_setter_verified": true,
-  "legacy_releases_preserved_by_design": true
+  "update_in_place": true,
+  "checked_upgrade_from": "2.2.14",
+  "shortcut_preserved": true,
+  "early_exit_rollback_checked": true,
+  "catalog_campaigns": 6,
+  "catalog_rows": 16517,
+  "air_and_structure_damage_verified_in_simulation": true,
+  "air_and_structure_damage_live_verified": false
 }

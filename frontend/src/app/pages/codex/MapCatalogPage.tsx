@@ -17,6 +17,7 @@ const PHASES: Record<string, string> = {
 }
 const STATUSES: Record<string, string> = { succeeded: '读取完成', partial: '部分内容未能读取', failed: '读取失败', cancelled: '读取已停止' }
 const PAGE = 100
+const EMPTY_FILTERS = { jobId: '', kind: '', query: '', scope: '', changeType: '' }
 
 const valueText = (v: unknown) => (v === null || v === undefined ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v))
 
@@ -31,9 +32,13 @@ export default function MapCatalogPage() {
   const [path, setPath] = useViewState('map-catalog.path', '')
   const [starting, setStarting] = useState(false)
   const [kind, setKind] = useViewState<string>('map-catalog.kind', 'item', choice(KINDS.map(([id]) => id)))
-  const [query, setQuery] = useViewState('map-catalog.query', '')
-  const [scope, setScope] = useViewState('map-catalog.scope', '')
-  const [changeType, setChangeType] = useViewState('map-catalog.change', '', choice(['', 'added', 'modified']))
+  // Each scan has a fresh job ID, even when reading the same path again.
+  // Restore a filter only when returning to this scan and this category.
+  const [savedFilters, saveFilters] = useViewState('map-catalog.filters', EMPTY_FILTERS)
+  const filters = savedFilters.jobId === progress.jobId && savedFilters.kind === kind ? savedFilters : EMPTY_FILTERS
+  const { query, scope, changeType } = filters
+  const updateFilters = (change: Partial<Pick<typeof filters, 'query' | 'scope' | 'changeType'>>) =>
+    saveFilters({ ...filters, ...change, jobId: progress.jobId, kind })
   const [rows, setRows] = useState<MapCatalogRow[]>([])
   const [matches, setMatches] = useState(0)
   const [offset, setOffset] = useViewState('map-catalog.offset', 0, nonnegative)
@@ -49,12 +54,15 @@ export default function MapCatalogPage() {
   const issuesRef = useRef<HTMLElement>(null)
   const searchRev = useRef(0)
   const detailRev = useRef(0)
-  const settled = useDebounced(query, 200)
+  const debounced = useDebounced(query, 200)
+  const settled = query ? debounced : ''
+  const filtered = !!(query.trim() || scope || changeType)
+  const searching = loading || query !== settled
   const working = starting || busy
   const diagnostics: { scope: string; file: string; message: string; impact?: string }[] = progress.diagnostics ?? progress.warnings ?? []
 
   const requestKey = JSON.stringify([progress.jobId, kind, settled, scope, changeType])
-  const firstSearch = useRef(true)
+  const clearFilters = () => saveFilters(EMPTY_FILTERS)
   const search = async (page: number, restoreSelection = false) => {
     if (!ready) return
     const mine = ++searchRev.current
@@ -63,6 +71,7 @@ export default function MapCatalogPage() {
     if (!restoreSelection) setSelectedObject('')
     setEntry(null)
     setLoading(true)
+    setRows([])
     setOffset(page)
     setBrowseKey(requestKey)
     try {
@@ -86,20 +95,24 @@ export default function MapCatalogPage() {
     }
   }
 
-  // Preserve the UI for the same backend job; a newly read map starts at page one.
+  // Choose a populated category only on a newly completed scan.
   useEffect(() => {
     if (!ready) return
     try { if (JSON.parse(browseKey)[0] === progress.jobId) return } catch { /* no previous result */ }
+    const counts = progress.counts
+    if (counts && !counts[kind]) {
+      const firstAvailable = KINDS.find(([id]) => counts[id] > 0)
+      if (firstAvailable) setKind(firstAvailable[0])
+    }
     setSourceOpen(false)
     if (progress.status === 'partial') setIssuesOpen(true)
   }, [ready, progress.jobId, progress.status])
   useEffect(() => {
-    if (!ready) return
-    if (scope && !progress.scopes?.includes(scope)) { setScope(''); return }
-    const restore = firstSearch.current && browseKey === requestKey
-    firstSearch.current = false
+    if (!ready || starting || query !== settled) return
+    if (scope && !progress.scopes?.includes(scope)) { updateFilters({ scope: '' }); return }
+    const restore = browseKey === requestKey
     void search(restore ? offset : 0, restore)
-  }, [ready, progress.jobId, kind, settled, scope, changeType]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ready, starting, progress.jobId, kind, query, settled, scope, changeType]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { searchRev.current++; detailRev.current++ }, [])
 
   // "Show the details on the page" from a failure notice.
@@ -121,11 +134,15 @@ export default function MapCatalogPage() {
     setStarting(true)
     searchRev.current++
     detailRev.current++
-    setRows([]); setEntry(null); setMatches(0); setOffset(0); setScope(''); setExported(null); setIssuesOpen(false)
-    setSelectedObject(''); setBrowseKey('')
+    setLoading(false)
     try {
       const r = await api.startMapCatalog(path.trim())
-      if (r?.success) await poll(r.jobId)
+      if (r?.success) {
+        clearFilters()
+        setRows([]); setEntry(null); setMatches(0); setOffset(0); setExported(null); setIssuesOpen(false)
+        setSelectedObject(''); setBrowseKey('')
+        await poll(r.jobId)
+      }
     } catch { /* reported by callApi */ } finally {
       setStarting(false)
     }
@@ -146,6 +163,7 @@ export default function MapCatalogPage() {
   }
 
   const exportData = async (all: boolean) => {
+    if (!ready || working || exporting || (!all && searching)) return
     setExporting(true)
     try {
       const r = await api.exportMapCatalog(progress.jobId, format, all ? '' : kind, all ? '' : settled, all ? '' : scope, all ? '' : changeType)
@@ -166,7 +184,7 @@ export default function MapCatalogPage() {
   useCommandCard([
     { key: 'Q', icon: 'open-file', title: t('选择战役／地图…'), description: t('选择要读取的战役或地图文件。'), disabled: working, onPress: () => void choose() },
     { key: 'W', icon: 'map-data', title: t('读取自定义目录'), description: t('读取这张地图新增或修改的物品、技能、单位和科技。不需要启动游戏。'), pending: working, estimateMs: 8000, disabled: !path.trim(), onPress: () => void start() },
-    { key: 'E', icon: 'export', title: t('导出当前筛选'), description: t('把当前筛选出的对象导出为文件。'), pending: exporting, disabled: !ready, onPress: () => void exportData(false) },
+    { key: 'E', icon: 'export', title: t('导出当前筛选'), description: t('把当前筛选出的对象导出为文件。'), pending: exporting, disabled: !ready || searching, onPress: () => void exportData(false) },
     { key: 'R', icon: 'copy', title: t('复制代码'), description: t('复制选中对象的四字符代码。'), disabled: !entry, onPress: () => entry && void copyCode(entry.rawcode) },
   ])
 
@@ -224,21 +242,24 @@ export default function MapCatalogPage() {
             <PillGroup<string>
               label={t('对象类型')}
               value={kind}
-              onChange={setKind}
+              onChange={next => { if (next !== kind) { clearFilters(); setKind(next) } }}
               options={KINDS.map(([id, label]) => ({ value: id, label: t(label), count: progress.counts?.[id] ?? 0 }))}
             />
-            <Select aria-label={t('来源章节')} className={s.select} value={scope} disabled={!ready || exporting} onChange={e => setScope(e.target.value)}
+            <Select aria-label={t('来源章节')} className={s.select} value={scope} disabled={!ready || exporting} onChange={e => updateFilters({ scope: e.target.value })}
               options={[{ value: '', label: t('全部来源') }, ...(progress.scopes ?? []).map(x => ({ value: x, label: x }))]} />
-            <Select aria-label={t('改动类型')} className={s.select} value={changeType} disabled={!ready || exporting} onChange={e => setChangeType(e.target.value)}
+            <Select aria-label={t('改动类型')} className={s.select} value={changeType} disabled={!ready || exporting} onChange={e => updateFilters({ changeType: e.target.value })}
               options={[{ value: '', label: t('新增与修改') }, { value: 'added', label: t('新增对象') }, { value: 'modified', label: t('修改原生对象') }]} />
-            <TextField variant="search" className={s.query} aria-label={t('搜索自定义目录')} placeholder={t('代码、名称、说明、字段或数值')} value={query} disabled={!ready || exporting} onChange={e => setQuery(e.target.value)} />
+            <TextField variant="search" className={s.query} aria-label={t('搜索自定义目录')} placeholder={t('代码、名称、说明、字段或数值')} value={query} disabled={!ready || exporting} onChange={e => updateFilters({ query: e.target.value })} />
+            {(query || scope || changeType) && <Button size="sm" disabled={!ready || exporting} onClick={clearFilters}>{t('清空筛选')}</Button>}
           </div>
           <div className={s.exports}>
-            <span>{fill(t('匹配 {match} / 共 {total}'), { match: matches, total: progress.rowCount ?? 0 })}</span>
+            <span role="status">{searching ? t('正在检索…') : filtered
+              ? fill(t('筛选后 {match} 条 / 本类共 {count} 条'), { match: matches, count: progress.counts?.[kind] ?? 0 })
+              : fill(t('本类 {count} 条 / 四类共 {total} 条'), { count: progress.counts?.[kind] ?? 0, total: progress.rowCount ?? 0 })}</span>
             <span className={s.spacer} />
             <Select aria-label={t('导出格式')} className={s.select} value={format} disabled={exporting} onChange={e => setFormat(e.target.value)}
               options={[{ value: 'csv', label: t('CSV（Excel 可打开）') }, { value: 'json', label: t('JSON（含完整字段）') }]} />
-            <Button size="sm" icon="export" disabled={!ready || exporting || loading} onClick={() => void exportData(false)}>{t('导出当前筛选')}</Button>
+            <Button size="sm" icon="export" disabled={!ready || exporting || searching} onClick={() => void exportData(false)}>{t('导出当前筛选')}</Button>
             <Button size="sm" icon="export" disabled={!ready || exporting} onClick={() => void exportData(true)}>{t('导出全部四类数据')}</Button>
           </div>
           {exporting && <p className={s.help}>{t('正在导出…')}</p>}
@@ -254,6 +275,7 @@ export default function MapCatalogPage() {
       list={<>
         <DataTable<MapCatalogRow>
           label={t('自定义对象')}
+          className={s.catalogTable}
           fill
           rows={rows}
           rowKey={r => r.id}
@@ -265,16 +287,16 @@ export default function MapCatalogPage() {
             { key: 'name', label: t('名称'), width: 'minmax(140px, 1fr)', render: r => (
               <span className={s.name}>{r.name}{r.isHero && <small>{r.heroNames?.length ? r.heroNames.join('、') : t('物编未提供固定本名')}</small>}</span>
             ) },
-            { key: 'description', label: t('描述或效果'), width: 'minmax(0, 1.6fr)', render: r => <span className={s.desc}>{r.description || t('没有说明，可查看具体修改字段。')}</span> },
+            { key: 'description', label: t('描述或效果'), width: 'minmax(160px, 1.6fr)', render: r => <span className={s.desc} title={r.description}>{r.description || t('没有说明，可查看具体修改字段。')}</span> },
             { key: 'change', label: t('改动'), width: '96px', render: r => <span className={s.change} data-type={r.changeType}>{fill(r.changeType === 'added' ? t('新增 {n}') : t('修改 {n}'), { n: r.changeCount })}</span> },
             { key: 'scope', label: t('来源章节'), width: '110px' },
             { key: 'base', label: t('原型'), width: '58px', mono: true },
           ]}
         />
         <div className={s.pages}>
-          <Button size="sm" disabled={!ready || loading || offset === 0} onClick={() => void search(Math.max(0, offset - PAGE))}>{t('上一页')}</Button>
+          <Button size="sm" disabled={!ready || searching || offset === 0} onClick={() => void search(Math.max(0, offset - PAGE))}>{t('上一页')}</Button>
           <span>{matches ? offset + 1 : 0}–{Math.min(offset + PAGE, matches)} / {matches}</span>
-          <Button size="sm" disabled={!ready || loading || offset + PAGE >= matches} onClick={() => void search(offset + PAGE)}>{t('下一页')}</Button>
+          <Button size="sm" disabled={!ready || searching || offset + PAGE >= matches} onClick={() => void search(offset + PAGE)}>{t('下一页')}</Button>
         </div>
       </>}
       footer={t('战役共用数据只列一次；章节记录是该章节自己的修改。目录读取静态物编和数据表，脚本运行后临时修改的内容不在目录中。')}

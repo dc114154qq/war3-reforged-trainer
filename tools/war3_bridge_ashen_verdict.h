@@ -107,7 +107,7 @@ static int VerdictConfigure(VerdictWork *w) {
         !VerdictField(w,0x61617265u,w->radius) || /* aare */
         !VerdictField(w,0x61647572u,16.0f) ||    /* adur */
         !VerdictField(w,0x61686475u,16.0f) ||    /* ahdu */
-        !VerdictField(w,0x45736633u,0.0f) ||     /* Esf3: campaign excludes structures */
+        !VerdictField(w,0x45736633u,1.0f) ||     /* Esf3: full damage to structures */
         !VerdictField(w,0x45736631u,99999.0f)) return 0;
     w->damage=spawn_real(w->get_real(w->skill,0x45736631u,0));
     w->area=spawn_real(w->get_real(w->skill,0x61617265u,0));
@@ -128,8 +128,10 @@ static void VerdictImpacts(VerdictWork *w, uint64_t group, uint64_t player, Verd
         uint64_t target=w->first(group);
         if (!target) return;
         if (!w->take(group,target)) {w->error=6;return;}
+        /* The group includes ground units, flyers and structures. Filter by
+           hostility and life only, independent of the caster’s weapon targets. */
         if (!w->enemy(target,player) || w->hidden(target) || w->invul(target) ||
-            w->is_type(target,2) || !BridgeWorldEffectLive(w->life(target))) continue;
+            w->is_type(target,1) || !BridgeWorldEffectLive(w->life(target))) continue;
         /* Damage events can run arbitrary map triggers, including caster removal. */
         if (!VerdictOwnsCaster(w,player)) {
             w->error=7;return;

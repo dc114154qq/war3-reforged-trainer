@@ -249,6 +249,10 @@ def _run_desktop(args, startup_log) -> int:
 
 
 def main() -> int:
+    from war3_update_install import run_update
+    update_result = run_update()
+    if update_result is not None:
+        return update_result
     if len(sys.argv) == 3 and sys.argv[1] == '--runtime-self-test':
         from war3_runtime_check import run
         return run(sys.argv[2])

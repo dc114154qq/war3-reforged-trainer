@@ -112,7 +112,7 @@ export default function ElephantPage() {
             <HoldToConfirm icon="kill" size="sm" disabled={!connected} onConfirm={() => act('kill_owner_units', '秒杀该玩家全部单位')}>{t('按住秒杀该玩家全部单位')}</HoldToConfirm>
           </div>
           <div className={s.danger}><VerdictButton /></div>
-          <p className={s.lead}>{t('点击后有 3 秒把鼠标移到游戏地图内。对全图敌方非建筑单位造成 99999 点伤害。')}</p>
+          <p className={s.lead}>{t('点击后有 3 秒把鼠标移到游戏地图内。每轮对全图敌方地面单位、空军和建筑造成 99999 点伤害。')}</p>
         </Group>
 
         <Group title={t('召唤与物品')}>

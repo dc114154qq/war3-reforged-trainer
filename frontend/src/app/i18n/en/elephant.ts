@@ -2,7 +2,7 @@
 const en: Record<string, string> = {
   '全屏灰烬审判（全屏秒杀）': 'Ashen Verdict (map-wide kill)',
   '{n} 秒后施放 · 取消': 'Cast in {n}s · Cancel',
-  '点击后有 3 秒把鼠标移到游戏地图内。对全图敌方非建筑单位造成 99999 点伤害。': 'After clicking, move the cursor onto the map within 3 seconds. Deals 99999 damage to enemy units across the map, excluding structures.',
+  '点击后有 3 秒把鼠标移到游戏地图内。每轮对全图敌方地面单位、空军和建筑造成 99999 点伤害。': 'After clicking, move the cursor onto the map within 3 seconds. Each wave deals 99999 damage to enemy ground units, air units and buildings across the map.',
   '点击触发后有 3 秒瞄准，按快捷键则在鼠标位置立即施放。': 'Click to aim for 3 seconds, or use the hotkey to cast immediately at the cursor.',
   '隐藏被动': 'Hidden passives',
   '跳过单位原有的同 ID 技能，只能更新或移除本次连接添加的被动。': 'Existing abilities with the same ID are skipped. Only passives added during this connection can be updated or removed.',

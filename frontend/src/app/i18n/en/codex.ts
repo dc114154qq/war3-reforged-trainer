@@ -1,5 +1,6 @@
 // English for the Codex chapter: ID lookup, tech, map data, 3.0 equipment and hero abilities.
 const en: Record<string, string> = {
+  '清空筛选': 'Clear filters',
   '本机典籍已更新。': 'Local Codex updated.',
   '已恢复内置典籍。': 'Built-in Codex restored.',
   '提取游戏资料': 'Extract game data',
@@ -135,7 +136,8 @@ const en: Record<string, string> = {
   '修改原生对象': 'Changed stock object',
   '搜索自定义目录': 'Search custom data',
   '代码、名称、说明、字段或数值': 'Code, name, description, field or value',
-  '匹配 {match} / 共 {total}': '{match} of {total}',
+  '筛选后 {match} 条 / 本类共 {count} 条': 'Filtered: {match} of {count} in this category',
+  '本类 {count} 条 / 四类共 {total} 条': '{count} in this category / {total} across all four',
   '导出格式': 'Export format',
   'CSV（Excel 可打开）': 'CSV (opens in Excel)',
   'JSON（含完整字段）': 'JSON (all fields)',

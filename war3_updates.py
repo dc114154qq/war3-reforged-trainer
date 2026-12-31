@@ -4,7 +4,6 @@ from hashlib import sha256
 from http.client import HTTPException
 import json
 import logging
-import os
 from pathlib import Path
 import re
 import subprocess
@@ -179,7 +178,8 @@ class TrainerUpdates:
             target = fetch(self.item, folder, self.progress)
             if self.closed.is_set():
                 return
-            env = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT='1')
+            from war3_update_install import handoff_environment
+            env = handoff_environment(Path(sys.executable).resolve(), self.item.digest)
             subprocess.Popen([str(target)], cwd=folder, env=env)
             self.status = dict(phase='launched', version=self.item.tag)
         except Exception:

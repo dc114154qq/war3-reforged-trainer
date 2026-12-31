@@ -2,7 +2,7 @@
 const fr: Record<string, string> = {
   '全屏灰烬审判（全屏秒杀）': 'Verdict des cendres (élimination sur toute la carte)',
   '{n} 秒后施放 · 取消': 'Lancement dans {n} s · Annuler',
-  '点击后有 3 秒把鼠标移到游戏地图内。对全图敌方非建筑单位造成 99999 点伤害。': 'Après le clic, placez le curseur sur la carte dans les 3 secondes. Inflige 99999 points de dégâts aux unités ennemies sur toute la carte, hors bâtiments.',
+  '点击后有 3 秒把鼠标移到游戏地图内。每轮对全图敌方地面单位、空军和建筑造成 99999 点伤害。': 'Après le clic, placez le curseur sur la carte dans les 3 secondes. Chaque vague inflige 99999 points de dégâts aux unités terrestres, aux unités aériennes et aux bâtiments ennemis sur toute la carte.',
   '点击触发后有 3 秒瞄准，按快捷键则在鼠标位置立即施放。': 'Cliquez pour viser pendant 3 secondes ou utilisez le raccourci pour lancer immédiatement le sort sous le curseur.',
   '隐藏被动': 'Passifs masqués',
   '跳过单位原有的同 ID 技能，只能更新或移除本次连接添加的被动。': 'Les compétences déjà présentes avec le même ID sont ignorées. Seuls les passifs ajoutés pendant cette connexion peuvent être modifiés ou retirés.',

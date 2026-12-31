@@ -132,6 +132,7 @@
 
 .select {
   min-width: 140px;
+  max-width: min(100%, 260px);
 }
 
 .query {
@@ -145,6 +146,27 @@
   align-items: center;
   gap: 6px 12px;
   font-size: var(--fs-sm);
+}
+
+.catalogTable {
+  container-type: inline-size;
+}
+
+/* Keep the code, name and description readable when the details sheet opens.
+   The sheet also contains the source, base code and change count. */
+@container (max-width: 739px) {
+  .catalogTable [role='row'] {
+    grid-template-columns: 60px minmax(120px, 1fr) minmax(160px, 1.6fr) 86px;
+  }
+  .catalogTable [role='row'] > :nth-child(n + 5) { display: none; }
+}
+
+@container (max-width: 519px) {
+  .catalogTable [role='row'] {
+    grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1.45fr);
+    gap: 8px;
+  }
+  .catalogTable [role='row'] > :nth-child(4) { display: none; }
 }
 
 .name {

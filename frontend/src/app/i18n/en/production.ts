@@ -21,6 +21,6 @@ const en: Record<string, string> = {
   '正在启动': 'Starting',
   '官网': 'Website',
   '更新失败，请检查网络和目录写入权限后重试。': 'Update failed. Check your connection and folder permissions, then retry.',
-  '新版将保存到当前目录，校验通过后自动启动并关闭旧版。': 'The new version will be saved in this folder. Once verified, it will launch and the old version will close.',
+  '校验通过后自动替换原文件并重启，原来的快捷方式仍可使用。': 'After verification, the trainer will update in place and restart. Your shortcuts will still work.',
 }
 export default en

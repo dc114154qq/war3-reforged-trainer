@@ -1,6 +1,6 @@
 {
   "version": "2.2.15",
-  "exe_sha256": "2726f7c6306906ad30d73a09a67af464810508b4a524c266553ed3a5e7776c88",
+  "exe_sha256": "5970ea4b9993f923b4878e1284b97d736b9edc753a006aadc1d2b3d1300336f0",
   "production_inputs": 565,
   "packaged_modules": 213,
   "native_dlls_sha256": {
@@ -14,6 +14,7 @@
   "panels": 18,
   "normal_safe_and_restricted_file_ui_verified": true,
   "update_in_place": true,
+  "real_2214_image_locked_during_upgrade": true,
   "checked_upgrade_from": "2.2.14",
   "shortcut_preserved": true,
   "early_exit_rollback_checked": true,

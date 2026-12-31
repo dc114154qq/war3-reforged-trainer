@@ -71,8 +71,11 @@ def handoff_environment(target, checksum):
     return dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT='1', WAR3_UPDATE_FROM=json.dumps(handoff))
 
 
-def replace_when_closed(pending, target, expected):
-    deadline = time.monotonic() + 40
+def replace_when_closed(pending, target, expected, retired=None):
+    # A mapped EXE can be renamed on Windows even when replacing it directly
+    # fails with ERROR_ACCESS_DENIED. Give normal shutdown a short head start.
+    started = time.monotonic()
+    deadline = started + 40
     while True:
         if target.is_symlink() or digest(target) != expected:
             raise ValueError('Trainer changed during installation')
@@ -80,8 +83,25 @@ def replace_when_closed(pending, target, expected):
             os.replace(pending, target)
             return
         except PermissionError:
+            if retired is not None and time.monotonic() - started >= 1.5:
+                try:
+                    target.rename(retired)
+                except PermissionError:
+                    # A handle denying FILE_SHARE_DELETE blocks even a rename.
+                    pass
+                else:
+                    try:
+                        pending.rename(target)
+                    except OSError:
+                        retired.rename(target)
+                        raise
+                    return
             if time.monotonic() >= deadline:
-                raise
+                from war3_desktop_runtime import message
+                if not message('原程序仍被占用。请关闭其他修改器窗口，然后点“是”重试。\n'
+                               '点“否”取消本次替换。\n\n' + str(target), question=True):
+                    raise InterruptedError('Update cancelled')
+                deadline = time.monotonic() + 40
             time.sleep(.35)
 
 
@@ -92,19 +112,23 @@ def install(source, target, old, new, safe):
     token = uuid.uuid4().hex
     backup = source.parent / f'.war3-{token}.bak'
     pending = source.parent / f'.war3-{token}.tmp'
+    retired = source.parent / f'.war3-{token}.old'
     try:
         shutil.copyfile(source, pending)
         shutil.copyfile(target, backup)
         if digest(pending) != new or digest(backup) != old:
             raise ValueError('Update copy failed verification')
-        replace_when_closed(pending, target, old)
+        replace_when_closed(pending, target, old, retired)
     except Exception:
-        backup.unlink(missing_ok=True)
+        if target.exists():
+            backup.unlink(missing_ok=True)
         raise
     finally:
         pending.unlink(missing_ok=True)
     try:
         env = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT='1', WAR3_UPDATE_READY=token)
+        if retired.exists():
+            env['WAR3_RETIRED_SHA256'] = old
         args = [str(target)] + (['--safe-render'] if safe else [])
         child = subprocess.Popen(args, cwd=target.parent, env=env)
         # Only a painted frontend with a working bridge removes the backup.
@@ -117,7 +141,11 @@ def install(source, target, old, new, safe):
                 raise RuntimeError('Updated trainer exited before startup completed')
     except Exception:
         if backup.exists() and digest(backup) == old:
-            replace_when_closed(backup, target, new)
+            if retired.exists() and digest(retired) == old:
+                replace_when_closed(retired, target, new)
+                backup.unlink()
+            else:
+                replace_when_closed(backup, target, new)
         raise
 
 
@@ -130,6 +158,20 @@ def confirm_startup():
     if not backup.is_file():
         return
     backup.unlink()
+
+    # Another window may still be using the renamed image. Never terminate
+    # that window or block new trainer shutdown waiting for it to exit.
+    retired = backup.with_suffix('.old')
+    old = os.environ.pop('WAR3_RETIRED_SHA256', '')
+    if old and retired.is_file() and not retired.is_symlink() and digest(retired) == old:
+        def clean_retired():
+            while retired.exists():
+                try:
+                    retired.unlink(missing_ok=True)
+                    return
+                except PermissionError:
+                    time.sleep(1)
+        threading.Thread(target=clean_retired, name='trainer-retired-cleanup', daemon=True).start()
 
     def clean_download():
         checksum = digest(target)
@@ -178,8 +220,21 @@ def run_update():
         new = digest(source)
         if source.name != release_name(new) or (handoff and data['new'] != new):
             raise ValueError('Unexpected download checksum')
-        install(source, target, old, new, safe)
+        # Two windows can request the same upgrade. Keep a single installer
+        # for this destination until the replacement confirms startup.
+        lock_id = hashlib.sha256(target.name.casefold().encode('utf8')).hexdigest()[:20]
+        lock_path = target.parent / f'.war3-{lock_id}.updating'
+        try:
+            lock = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_RDWR | os.O_TEMPORARY)
+        except FileExistsError:
+            return 0
+        try:
+            install(source, target, old, new, safe)
+        finally:
+            os.close(lock)
         return 0
+    except InterruptedError:
+        return 1
     except Exception as exc:
         from war3_desktop_runtime import message
         message('更新未完成。请关闭其他修改器窗口，并检查原文件夹能否写入。\n\n' + str(exc))

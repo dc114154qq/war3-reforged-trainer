@@ -33,7 +33,7 @@ def main() -> None:
 
     root=Path(__file__).resolve().parents[1]
     sys.path.insert(0,str(root))
-    from war3_game_profile import load_profile
+    from war3_adapter.profile import load_profile
     expected=load_profile(root/'profiles/3.0.0.24268.json').bridge_bytes()
     if pe.get_data(exports[b'bridge_profile_abi'],8)!=expected[:8]:raise AssertionError('Bridge profile ABI mismatch')
     if pe.get_data(exports[b'bridge_profile'],len(expected))!=expected:raise AssertionError('Bridge profile defaults differ')
@@ -70,6 +70,12 @@ def main() -> None:
         b"BridgeScreenMouseQuery",
         b"BridgeCameraQuery",
         b"BridgePositionQuery",
+        b"BridgeInstantMoveQuery",
+        b"BridgePanelReadQuery",
+        b"BridgeBatchWriteQuery",
+        b"BridgeHiddenSkillsQuery",
+        b"BridgeEffectGroupQuery",
+        b"BridgeInspectQuery",
         b"BridgeTerrainQuery",
         b"BridgeMapBoundsQuery",
         b"BridgeEquipmentQuery",
@@ -126,6 +132,13 @@ def main() -> None:
     marker(b"screen_mouse_batch_abi", (0x2426801A, 216, 128))
     marker(b"camera_batch_abi", (0x24268079, 216, 256))
     marker(b"position_batch_abi", (0x24268020, 216, 1312))
+    marker(b"instant_move_abi", (0x242680A2, 216, 1912))
+    marker(b"panel_read_abi", (0x242680A3, 216, 65368))
+    marker(b"batch_write_abi", (0x242680A4, 216, 71776))
+    marker(b"hidden_skills_abi", (0x242680A5, 216, 63824))
+    marker(b"effect_group_abi", (0x242680A6, 216, 14144))
+    marker(b"inspect_abi", (0x242680A7, 216, 32048))
+    marker(b"unit_pause_toggle_abi", (0x242680A8, 216, 1432))
     marker(b"terrain_batch_abi", (0x2426802A, 216, 128))
     marker(b"map_bounds_batch_abi", (0x2426802C, 216, 128))
     marker(b"equipment_batch_abi", (0x2426802E, 216, 872))

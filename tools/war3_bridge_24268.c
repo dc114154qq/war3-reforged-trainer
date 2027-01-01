@@ -469,6 +469,7 @@ BOOL WINAPI DllMain(HINSTANCE module,DWORD reason,LPVOID reserved) {
     (void)module;(void)reason;(void)reserved;return TRUE;
 }
 #include "war3_bridge_native_journal.h"
+static uint32_t CopyReadSelection(SelectionWork *dest, const SelectionWork *src);
 #include "war3_bridge_ability.h"
 #include "war3_bridge_hero_attributes.h"
 #include "war3_bridge_attack_speed.h"
@@ -487,6 +488,11 @@ BOOL WINAPI DllMain(HINSTANCE module,DWORD reason,LPVOID reserved) {
 #include "war3_bridge_item_catalog.h"
 #include "war3_bridge_clone.h"
 #include "war3_bridge_unit_bindings.h"
+static uint32_t CopyReadSelection(SelectionWork *dest, const SelectionWork *src) {
+    /* This freestanding bridge has no CRT memcpy import. */
+    __builtin_memcpy_inline(dest, src, sizeof(*dest));
+    return src->count;
+}
 #include "war3_bridge_unit_action.h"
 #include "war3_bridge_unit_stats.h"
 #include "war3_bridge_unit_field.h"
@@ -502,11 +508,17 @@ BOOL WINAPI DllMain(HINSTANCE module,DWORD reason,LPVOID reserved) {
 #include "war3_bridge_position.h"
 #include "war3_bridge_terrain.h"
 #include "war3_bridge_map_bounds.h"
+#include "war3_bridge_instant_move.h"
 #include "war3_bridge_equipment.h"
 #include "war3_bridge_equipment_effect.h"
 #include "war3_bridge_item_safety.h"
 #include "war3_bridge_extension.h"
 #include "war3_bridge_stat_details.h"
+#include "war3_bridge_panel_read.h"
+#include "war3_bridge_batch_write.h"
+#include "war3_bridge_hidden_skills.h"
+#include "war3_bridge_effect_group.h"
+#include "war3_bridge_inspect.h"
 #include "war3_bridge_talent_icon_control.h"
 #ifdef BRIDGE_DIAGNOSTIC
 #include "war3_bridge_cooldown_probe.h"

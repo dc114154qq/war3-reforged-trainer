@@ -1,10 +1,10 @@
 """Request-scoped diagnostics; observing a report never replays an operation."""
 from contextvars import ContextVar
-from copy import deepcopy
 from dataclasses import asdict, is_dataclass
 from collections.abc import Mapping
 from pathlib import Path
 import hashlib
+from functools import lru_cache
 import json
 import math
 import os
@@ -41,11 +41,19 @@ def _plain(value):
     return repr(value)
 
 
+@lru_cache(maxsize=32)
+def _file_digest(path, identity):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream,'sha256').hexdigest()
+
+
 def _artifact(path):
     path = Path(path)
     result = {'path': str(path)}
     try:
-        result['sha256'] = hashlib.sha256(path.read_bytes()).hexdigest()
+        st=path.stat()
+        identity=(st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns,st.st_ctime_ns)
+        result['sha256'] = _file_digest(path,identity)
     except OSError as exc:
         result['hash_error'] = repr(exc)
     return result
@@ -166,7 +174,7 @@ class BackpackTrace:
     def bind_engine(self, engine):
         self.engine = engine
         import struct
-        from war3_hero_protocol import ABI
+        from war3_protocols.hero import ABI
         image = getattr(engine, 'image', None)
         bridge = _artifact(image) if isinstance(image, (str, Path)) else {'identity': 'unavailable'}
         self.record('engine_context', bridge=bridge, expected_bridge_protocol=hex(struct.unpack_from('<I',ABI)[0]))
@@ -249,9 +257,9 @@ class CloneTrace(SkillTrace):
     def bind_engine(self, engine):
         self.engine=engine
         import struct
-        from war3_clone_protocol import ABI
-        from war3_clone_bound_protocol import ABI as BOUND_ABI
-        from war3_clone_state_protocol import ABI as STATE_ABI
+        from war3_protocols.clone import ABI
+        from war3_protocols.clone_bound import ABI as BOUND_ABI
+        from war3_protocols.clone_state import ABI as STATE_ABI
         image=getattr(engine,'image',None)
         self.record('engine_context',bridge=_artifact(image) if isinstance(image,(str,Path)) else {},
                     expected_bridge_protocol=hex(struct.unpack_from('<I', STATE_ABI if self.request.get('operation')=='clone_state' else BOUND_ABI if
@@ -266,9 +274,9 @@ class UnitFieldTrace(SkillTrace):
     def bind_engine(self,engine):
         import struct
         if self.request.get('operation')=='unit_field_hero_int':
-            from war3_unit_field_hero_int_protocol import ABI
+            from war3_protocols.unit_field_hero_int import ABI
         else:
-            from war3_unit_field_protocol import ABI
+            from war3_protocols.unit_field import ABI
         self.engine=engine
         self.record('engine_context',bridge=_artifact(engine.image),
                     expected_bridge_protocol=hex(struct.unpack_from('<I',ABI)[0]))
@@ -282,13 +290,21 @@ def record_engine_execution(engine, report):
         trace.execution_count += 1
         report['operation_id'] = trace.operation_id
         report['parent_phase'] = trace.phase
-        copied=deepcopy(report)
+        # The new grouped operation can return the entire bounded journal.
+        # Keep the original report intact and flush those records together.
+        grouped = report.get('operation') == 'hidden_skills'
+        # record() serializes synchronously. Only the journal is modified.
+        copied = dict(report)
         journal=copied.get('native_call_journal')
         if journal is not None:
+            journal = dict(journal)
             calls=journal.pop('calls',[])
             copied['native_call_journal']=journal
-            for call in calls:
-                trace.emit('native_call',native_execution_index=trace.execution_count,call=call)
+            if grouped:
+                trace.emit('native_calls',native_execution_index=trace.execution_count,calls=calls)
+            else:
+                for call in calls:
+                    trace.emit('native_call',native_execution_index=trace.execution_count,call=call)
         trace.last_native_execution=dict(index=trace.execution_count,operation=report.get('operation'),
             ok=report.get('ok'),request=_plain(report.get('request')),
             verification=_plain(report.get('verification')),

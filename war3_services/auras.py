@@ -1,14 +1,53 @@
 """Hidden auras and passives. Only edit instances added in this map session."""
-from war3_game_session import selection_read_scope, SessionError
-from war3_services.ability_bundle import run_indexed_bundle
+from war3_adapter.session import selection_read_scope, SessionError
+from war3_services.ability_bundle import run_indexed_bundle, AbilityBundleResult, BundleFailure
+from war3_protocols.hidden_skills import AURA_LEVELS, SELF_BUFFS, PASSIVE_LEVELS, MAX_PAIRS
 
 
-# Retain the original Ctrl+Num1 set and its level caps. AOr2 is the four-rank aura.
-AURA_LEVELS = {'AHab': 3, 'AHad': 3, 'AOr2': 4, 'AUau': 3, 'AUav': 3,
-               'AEar': 3, 'AEah': 3, 'Aabr': 1, 'ACac': 1}
-SELF_BUFFS = {'AHab': 'BHab', 'AHad': 'BHad', 'AOr2': 'BOae', 'AUau': 'BUau',
-              'AUav': 'BUav', 'AEar': 'BEar', 'AEah': 'BEah', 'Aabr': 'Babr', 'ACac': 'BOac'}
-PASSIVE_LEVELS = {'AHbh': 3, 'AOcr': 3, 'Acdb': 4, 'ACce': 1, 'ACes': 1, 'ACrn': 1, 'ACpv': 1}
+def _grouped(host, engine, refs, bundle, remove, owned, counts):
+    from war3_backend import Win10ReadLogger
+    from war3_services.operation_trace import SkillTrace
+    from war3_error_messages import describe_error
+    failures = {}
+    width = min(9, MAX_PAIRS // len(refs))
+    with SkillTrace(host, Win10ReadLogger, dict(operation='hidden_skills', entries=bundle,
+                    remove=remove, units=len(refs))) as trace:
+        trace.bind_engine(engine)
+        for start in range(0, len(bundle), width):
+            skills = bundle[start:start+width]
+            ownership = tuple(owned.get((ref, code), (0,0)) for code, _ in skills for ref in refs)
+            if remove and not any(pair[0] for pair in ownership):
+                counts['skipped'] += len(ownership)
+                continue
+            result = engine.bound_skill_group('hidden_skills', refs, skills,
+                                              remove=remove, ownership=ownership)
+            for row in result['rows']:
+                code = row['code']
+                key = (refs[row['index']], code)
+                if row['status'] == 1:
+                    if remove:
+                        owned.pop(key, None)
+                    else:
+                        owned[key] = (row['after'], row['buff'])
+                    counts['changed'] += 1
+                elif row['status'] == 2:
+                    if row['before'] != owned.get(key,(0,0))[0]:
+                        owned.pop(key, None)
+                    counts['skipped'] += 1
+                elif row['status'] == 3:
+                    counts['unchanged'] += 1
+                else:
+                    error = RuntimeError('Ability verification failed')
+                    error.report = dict(operation='ability', ability_status={'error':row['error']})
+                    info = describe_error(error, 'zh')
+                    failures[code] = BundleFailure(code, row['rank'], info['reason'], info['reason_en'],
+                                                   row['error'], trace.log_path or '', info['reason_fr'])
+            if result['error']:
+                error = SessionError('进程、地图或执行状态已变化，本轮技能组合已停止，请重新读取目标。')
+                error.report = dict(operation='hidden_skills', result=result, automatic_replay=False)
+                raise error
+        trace.finish(dict(counts, failures=list(failures.values()), automatic_replays=0))
+        return AbilityBundleResult(counts['changed'],len(bundle),tuple(failures.values()),trace.log_path or ''),counts
 
 
 def aura_entries(code, level, remove, *, passive=False):
@@ -35,9 +74,11 @@ def edit_auras(host, code, level, *, remove=False, passive=False):
     session = engine.session
     with selection_read_scope(host, session):
         refs = host._capture_unit_refs_24268()
-        bindings = engine.bind_unit_refs(refs, strict_selection=True)
         owned = session.cache.setdefault('hidden_passives' if passive else 'hidden_auras', {})
         counts = dict(changed=0, skipped=0, unchanged=0)
+        if getattr(engine, '_supports_bound_operation', lambda _:False)('hidden_skills') is True:
+            return _grouped(host,engine,refs,bundle,remove,owned,counts)
+        bindings = engine.bind_unit_refs(refs, strict_selection=True)
 
         def apply_entry(rawcode, rank):
             if remove and not any((ref, rawcode) in owned for _, ref in bindings):

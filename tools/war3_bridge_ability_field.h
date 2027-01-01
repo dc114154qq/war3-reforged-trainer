@@ -102,8 +102,12 @@ static void BridgeAbilityFieldRollback(AbilityFieldWork *w, uint32_t count,
     }
 }
 
+static uint64_t RunAbilityFields(AbilityFieldWork *w, const SelectionWork *selected_units);
 __declspec(dllexport) uint64_t BridgeAbilityFieldQuery(void) {
-    AbilityFieldWork *w = (AbilityFieldWork *)g_dispatch->work;
+    return RunAbilityFields((AbilityFieldWork *)g_dispatch->work, NULL);
+}
+
+static uint64_t RunAbilityFields(AbilityFieldWork *w, const SelectionWork *selected_units) {
     uint32_t i, j, index, count, active = 0;
     uint8_t target_seen = 0;
     uint8_t written[24 * ABILITY_FIELD_MAX_FIELDS] = {0};
@@ -124,7 +128,7 @@ __declspec(dllexport) uint64_t BridgeAbilityFieldQuery(void) {
             return 0;
         }
     }
-    count = (uint32_t)BridgeSelect();
+    count = selected_units ? CopyReadSelection(&w->selection,selected_units) : (uint32_t)BridgeSelect();
     if (!count || w->selection.error || !w->selection.destroyed || count != w->selection.count) {
         w->error = 92;
         return count;

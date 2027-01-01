@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def generate():
     import sys
     sys.path.insert(0, str(ROOT))
-    from war3_game_profile import load_profile
+    from war3_adapter.profile import load_profile
     profile = load_profile(ROOT / "profiles/3.0.0.24268.json")
     data = profile.to_dict()
     fields = profile.section("bridge_layout")

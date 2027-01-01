@@ -6,7 +6,7 @@ Run with the project's Python from the repository root:
 
 Exits with status 1 and lists the Chinese source texts that have English but no French, the
 French entries whose placeholders differ from the English text, and the Chinese texts of
-war3_*.py and war3_services/*.py that error dialogs cannot translate whole: exception messages,
+trainer modules, adapters, protocols and services that error dialogs cannot translate whole: exception messages,
 dialog titles (user_title, title=) and the scope, file, message and impact of detail rows
 (dict(scope=…)). A fixed text needs an exact entry in English and in French, a text built with
 an f-string needs a template (its fields numbered {0}, {1}… in order of appearance).
@@ -87,7 +87,9 @@ def raised_messages() -> tuple[dict[str, str], dict[str, str]]:
         for child in ast.iter_child_nodes(node):
             visit(child, where)
 
-    files = sorted([*ROOT.glob("war3_*.py"), *ROOT.glob("war3_services/*.py")])
+    files = sorted(ROOT.glob("war3_*.py"))
+    for package in ("war3_adapter", "war3_maps", "war3_protocols", "war3_services"):
+        files.extend(sorted((ROOT / package).rglob("*.py")))
     for path in files:
         if path.name.startswith("war3_ui_i18n"):
             continue

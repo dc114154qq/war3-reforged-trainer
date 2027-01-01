@@ -16,10 +16,10 @@ from decimal import Decimal, InvalidOperation
 import argparse, json, re, sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from war3_map_objects import profile
+from war3_maps.objects import profile
 from war3_new_equipment_catalog import EQUIPMENT
 from war3_hero_skill_catalog import HEROES, SKILLS
-from war3_3_extension_catalog import TALENT_CONTROLLERS
+from war3_adapter.extension_catalog import TALENT_CONTROLLERS
 
 LOCALES = {'enUS': 'en', 'frFR': 'fr'}
 # Talent controllers of the official backpacks (war3_3_extension_catalog.py) and the hero each one

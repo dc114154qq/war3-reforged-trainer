@@ -6,10 +6,10 @@ from types import SimpleNamespace
 
 import pefile
 import war3_engine_transport as transport
-from war3_object_registry import ObjectRegistry24268
-from war3_selection_protocol import SIGNATURES
-from war3_talent_icon_control_protocol import build_work,decode_work
-from war3_game_profile import current_profile
+from war3_adapter.runtime.object_registry import ObjectRegistry24268
+from war3_protocols.selection import SIGNATURES
+from war3_protocols.talent_icon_control import build_work,decode_work
+from war3_adapter.profile import current_profile
 
 ORIGINAL=bytes.fromhex('488b4424208b8c24900000003b0c0774094084f6750433d2eb02b201488bcbe8a54b1bff')
 SITE_RVA=0x10058c7

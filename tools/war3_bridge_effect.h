@@ -133,8 +133,12 @@ static uint64_t BridgeEffectFindAbilityDataByFullHandle(EffectResolveFn resolve_
     return BridgeEffectFindAbilityDataFromOwner(owner, 0, rawcode, diagnostic);
 }
 
+static uint64_t RunEffect(EffectWork *w, const SelectionWork *selected_units);
 __declspec(dllexport) uint64_t BridgeEffectQuery(void) {
-    EffectWork *w = (EffectWork *)g_dispatch->work;
+    return RunEffect((EffectWork *)g_dispatch->work, NULL);
+}
+
+static uint64_t RunEffect(EffectWork *w, const SelectionWork *selected_units) {
     uint32_t i, count;
     uint64_t mapped_units[24] = {0};
     uint32_t mapped_rawcodes[24] = {0};
@@ -155,7 +159,7 @@ __declspec(dllexport) uint64_t BridgeEffectQuery(void) {
         mapped_units[i] = w->rows[i].unit;
         mapped_rawcodes[i] = w->rows[i].status;
     }
-    count = (uint32_t)BridgeSelect();
+    count = selected_units ? CopyReadSelection(&w->selection,selected_units) : (uint32_t)BridgeSelect();
     if (!count || w->selection.error || !w->selection.destroyed || count != w->selection.count) {
         w->error = 152; return count;
     }

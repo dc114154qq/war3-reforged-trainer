@@ -5,9 +5,9 @@ from datetime import datetime,timezone
 from functools import lru_cache
 from pathlib import Path
 import csv,hashlib,io,json,re,struct,tempfile,threading
-from war3_mpq import Archive,canonical_name
-from war3_object_tables import parse_slk,map_data_mode,campaign_maps,DefinitionError
-from war3_map_objects import object_records,strings,resolve_string,profile,plain_text,decode_text
+from war3_maps.mpq import Archive,canonical_name
+from war3_maps.object_tables import parse_slk,map_data_mode,campaign_maps,DefinitionError
+from war3_maps.objects import object_records,strings,resolve_string,profile,plain_text,decode_text
 from war3_map_catalog_reference import reference
 from war3_services.extension_definitions import definition_pack,file_hash
 
@@ -191,6 +191,17 @@ def scan_map_catalog(source,*,progress=None,cancel=None):
 
     def apply_scope(raw,state,scope,stock,emit,mode='Custom_V1'):
         changed={}
+        # The parent dictionaries are immutable throughout a scan. Detach
+        # only objects touched by this chapter. put_value copies indexed lists.
+        detached=set()
+        def writable(kind,code,base):
+            table=state[kind]
+            if (kind,code) not in detached:
+                table[code]=dict(table.get(code,table.get(base,{})))
+                detached.add((kind,code))
+            return table[code]
+        ref=reference()
+        suffix=':'+mode.lower().replace('_',',')
         def row_for(kind,code,base_code):
             key=(kind,code)
             if key not in changed:
@@ -201,17 +212,17 @@ def scan_map_catalog(source,*,progress=None,cancel=None):
             tick('compare',scope=scope,file=name)
             native_table=stock_table(mode,name.rsplit('\\',1)[-1]) if name.casefold().endswith('.slk') else None
             for code,attrs in data.items():
-                old=state[kind].setdefault(code,{})
+                old=writable(kind,code,code)
                 for field,value in attrs.items():
                     if field in ('comment(s)','comments','comment'):continue
                     native_value=native_table.get(code,{}).get(field) if native_table is not None else None
                     if native_table is not None and equal(value,native_value):continue
-                    previous=deepcopy(old.get(field))
+                    previous=old.get(field)
                     # A localized stock string is native data too.
                     stock_variants=[]
                     for locale in ('zhCN','enUS'):
-                        localized=reference()['profiles'][locale][kind].get(code,{})
-                        stock_variants.append(localized.get(field+':'+mode.lower().replace('_',','),localized.get(field)))
+                        localized=ref['profiles'][locale][kind].get(code,{})
+                        stock_variants.append(localized.get(field+suffix,localized.get(field)))
                     if equal(value,previous) or any(value==v for v in stock_variants if v is not None):continue
                     old[field]=value
                     row=row_for(kind,code,code)
@@ -231,8 +242,7 @@ def scan_map_catalog(source,*,progress=None,cancel=None):
                 for name,rec in ready:
                     if cancel.is_set():raise InterruptedError('目录读取已停止，原文件未修改。')
                     code=rec['rawcode'];base_code=rec['base']
-                    attrs=state[kind].get(code)
-                    if attrs is None:attrs=deepcopy(state[kind].get(base_code,{}));state[kind][code]=attrs
+                    attrs=writable(kind,code,base_code)
                     if not attrs and base_code not in state[kind]:
                         # A well-formed modification can refer to an object from
                         # an older game dataset. Its explicit fields were fully
@@ -244,7 +254,7 @@ def scan_map_catalog(source,*,progress=None,cancel=None):
                             impact='保留地图中的原始对象和已读取字段；未收录的基础属性不作推测，不影响添加功能脚本。')
                     row=None
                     for change in rec['changes']:
-                        meta=reference()['metadata'][kind].get(change['field'],{})
+                        meta=ref['metadata'][kind].get(change['field'],{})
                         key,index=location(meta,change['level']) if meta else ('@'+change['field']+':'+str(change['level'])+':'+str(change['index']),-1)
                         old=get_value(attrs,key,index);value=change['value'];put_value(attrs,key,index,value)
                         if equal(value,old):continue
@@ -300,6 +310,7 @@ def scan_map_catalog(source,*,progress=None,cancel=None):
         with Archive(source) as archive:
             if source.suffix.casefold()=='.w3n':
                 global_raw,global_wts=raw_scope(archive,'war3campaign','战役共用')
+                shared_by_mode={}
                 scopes.append('战役共用')
                 members={m.name.casefold():m for m in archive.members() if m.name.casefold().endswith(('.w3x','.w3m')) and m.locale==0}
                 w3f=read_optional(archive,'war3campaign.w3f','战役共用')
@@ -324,8 +335,17 @@ def scan_map_catalog(source,*,progress=None,cancel=None):
                         with Archive(path) as chapter:
                             mode_raw=read_optional(chapter,'war3map.w3i',name)
                             mode=map_data_mode(mode_raw)['mode'] if mode_raw else 'Custom_V1'
-                            stock=baseline(mode);state=deepcopy(stock)
-                            apply_scope(global_raw,state,'战役共用',stock,not shared_shown,mode);shared_shown=True
+                            stock=baseline(mode)
+                            if mode not in shared_by_mode:
+                                parent={k:dict(table) for k,table in stock.items()}
+                                first_warning=len(warnings)
+                                apply_scope(global_raw,parent,'战役共用',stock,not shared_shown,mode)
+                                shared_by_mode[mode]=(parent,warnings[first_warning:])
+                                shared_shown=True
+                            else:
+                                parent,shared_warnings=shared_by_mode[mode]
+                                warnings.extend(deepcopy(shared_warnings))
+                            state={k:dict(table) for k,table in parent.items()}
                             local,_=raw_scope(chapter,'war3map',name,global_wts)
                             apply_scope(local,state,name,stock,True,mode)
                     except (ValueError,OSError) as exc:warning(name,name,exc)
@@ -334,7 +354,7 @@ def scan_map_catalog(source,*,progress=None,cancel=None):
                 scopes.append(source.name);tick('chapter',scope=source.name,index=1,total=1,file=source.name)
                 info=read_optional(archive,'war3map.w3i',source.name)
                 mode=map_data_mode(info)['mode'] if info else 'Custom_V1'
-                stock=baseline(mode);state=deepcopy(stock)
+                stock=baseline(mode);state={k:dict(table) for k,table in stock.items()}
                 local,_=raw_scope(archive,'war3map',source.name)
                 apply_scope(local,state,source.name,stock,True,mode)
     tick('verify',scope=source.name,file=str(source))

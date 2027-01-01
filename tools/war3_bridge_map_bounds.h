@@ -19,8 +19,7 @@ static int BoundsRealIsFinite(uint32_t bits) {
     return (bits & 0x7f800000u) != 0x7f800000u;
 }
 
-__declspec(dllexport) uint64_t BridgeMapBoundsQuery(void) {
-    MapBoundsWork *w = (MapBoundsWork *)g_dispatch->work;
+static uint64_t ReadMapBounds(MapBoundsWork *w) {
     uint64_t rect;
     if (!w || w->expected_tls != g_dispatch->tls_value || !w->get_world_bounds ||
         !w->get_min_x || !w->get_max_x || !w->get_min_y || !w->get_max_y) {
@@ -46,4 +45,8 @@ __declspec(dllexport) uint64_t BridgeMapBoundsQuery(void) {
     w->changed = 1;
     w->completed = 1;
     return 1;
+}
+
+__declspec(dllexport) uint64_t BridgeMapBoundsQuery(void) {
+    return ReadMapBounds((MapBoundsWork *)g_dispatch->work);
 }

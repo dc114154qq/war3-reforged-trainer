@@ -18,8 +18,7 @@ static uint32_t TerrainRealIsFinite(uint32_t bits) {
     return (bits & 0x7f800000u) != 0x7f800000u;
 }
 
-__declspec(dllexport) uint64_t BridgeTerrainQuery(void) {
-    TerrainWork *w = (TerrainWork *)g_dispatch->work;
+static uint64_t ReadTerrain(TerrainWork *w) {
     union { uint32_t bits; float value; } x, y;
     uint64_t location;
     if (!w || w->expected_tls != g_dispatch->tls_value || !w->location ||
@@ -46,4 +45,8 @@ __declspec(dllexport) uint64_t BridgeTerrainQuery(void) {
     w->changed = 1;
     w->completed = 1;
     return (uint64_t)w->z_bits;
+}
+
+__declspec(dllexport) uint64_t BridgeTerrainQuery(void) {
+    return ReadTerrain((TerrainWork *)g_dispatch->work);
 }

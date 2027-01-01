@@ -2,9 +2,9 @@
 from dataclasses import dataclass, field, replace
 import logging
 
-from war3_game_session import selection_read_scope
-from war3_production_template_protocol import APPLY, BIND, CODES, KINDS, SCAN, UPGRADE, Unit
-from war3_unit_field_protocol import MAX_FIELDS, value_bits
+from war3_adapter.session import selection_read_scope
+from war3_protocols.production_template import APPLY, BIND, CODES, KINDS, SCAN, UPGRADE, Unit
+from war3_protocols.unit_field import MAX_FIELDS, value_bits
 from war3_services.unit_fields import UnitFieldsService
 
 

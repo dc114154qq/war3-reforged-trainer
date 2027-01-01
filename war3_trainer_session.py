@@ -4,8 +4,8 @@ from functools import wraps
 from functools import lru_cache
 from inspect import signature
 from contextvars import ContextVar
-from war3_game_session import session_scope
-from war3_capabilities import CapabilitySet
+from war3_adapter.session import session_scope
+from war3_adapter.capabilities import CapabilitySet
 
 _ACTIVE_TRAINER = ContextVar("active_war3_trainer", default=None)
 
@@ -129,8 +129,8 @@ def session_entry(function):
 
 
 def rebind_process(self, session):
-    from war3_game_session import GameSession
-    from war3_adapter_state import attach_adapter_cache
+    from war3_adapter.session import GameSession
+    from war3_adapter.state import attach_adapter_cache
 
     # Preserve the old owner's cleanup evidence. Never transplant its pointers.
     old = getattr(self, "_retired_game_sessions", [])
@@ -150,7 +150,7 @@ def rebind_process(self, session):
 
 
 def bind_trainer(cls):
-    from war3_adapter_state import SessionCacheField
+    from war3_adapter.state import SessionCacheField
     for name in CACHE_DEFAULTS:
         setattr(cls, name, SessionCacheField(name))
     methods = {}

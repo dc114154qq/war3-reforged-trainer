@@ -260,8 +260,12 @@ static int StatDetailsSpec(uint32_t index,uint32_t *kind,uint32_t *field,
     return 1;
 }
 
+static uint64_t RunStatDetails(StatDetailsWork *w, const SelectionWork *selected_units);
 __declspec(dllexport) uint64_t BridgeStatDetailsQuery(void) {
-    StatDetailsWork *w=(StatDetailsWork *)g_dispatch->work;
+    return RunStatDetails((StatDetailsWork *)g_dispatch->work, NULL);
+}
+
+static uint64_t RunStatDetails(StatDetailsWork *w, const SelectionWork *selected_units) {
     uint32_t count,i,matches=0,kind=0,expected_kind=0,field=0,flat_field=0,flat_value=0;
     uint32_t old_bits=0,old_flat=0;uint64_t controller=0,write_controller=0,value_converted=0;
     uint8_t added=0,captured=0,write_attempted=0,flat_write_attempted=0;
@@ -279,7 +283,9 @@ __declspec(dllexport) uint64_t BridgeStatDetailsQuery(void) {
     }
     target.bits=w->target_bits;
     if(target.value!=target.value || target.value>1000000.0f || target.value< -1000000.0f){w->error=261;return 0;}
-    count=(uint32_t)BridgeSelect();
+    if (selected_units) {
+        count = CopyReadSelection(&w->selection, selected_units);
+    } else count=(uint32_t)BridgeSelect();
     if(w->selection.error || !w->selection.destroyed || !count){w->error=262;return count;}
     if(!w->target_unit)w->target_unit=w->selection.rows[0].unit;
     for(i=0;i<count;++i)if(w->selection.rows[i].unit==w->target_unit)++matches;

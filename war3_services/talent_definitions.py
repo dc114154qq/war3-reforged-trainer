@@ -1,15 +1,18 @@
 """Discover map-defined native ATal controllers using exact unit identities."""
 from contextlib import contextmanager
-from war3_3_extension_catalog import TALENT_CONTROLLERS
-from war3_game_session import NativeHandle,UnitRef,session_scope
+from war3_adapter.extension_catalog import TALENT_CONTROLLERS
+from war3_adapter.session import NativeHandle,UnitRef,session_scope
 
 @contextmanager
-def bound_target(host,snapshot,engine=None):
+def bound_target(host,snapshot,engine=None,*,bound=None):
     engine=engine or host._engine_instance_24268();session=engine.session
     with session.lock:
-        candidates=tuple(c for c,_ in host._selected_candidates_snapshot(None))
-        refs=host._capture_unit_refs_24268(candidates)
-        bindings=engine.bind_unit_refs(refs,strict_selection=True)
+        if bound is None:
+            candidates=tuple(c for c,_ in host._selected_candidates_snapshot(None))
+            refs=host._capture_unit_refs_24268(candidates)
+            bindings=engine.bind_unit_refs(refs,strict_selection=True)
+        else:
+            candidates,refs,bindings=bound
         if len(bindings)!=len(refs) or any(type(n) is not NativeHandle or type(r) is not UnitRef or r!=ref
                 for (n,r),ref in zip(bindings,refs)):
             raise RuntimeError('天赋读取目标的编号与完整身份校验失败')
@@ -23,11 +26,12 @@ def bound_target(host,snapshot,engine=None):
                 yield memory,registry,candidate,session.profile
                 session.resolve(memory,registry,ref)
 
-def enrich_snapshot(host,snapshot,engine):
+def enrich_snapshot(host,snapshot,engine,*,bound=None):
     if not getattr(host,'pid',0):return snapshot
     definitions={};errors=[]
     try:
-        with bound_target(host,snapshot,engine) as (memory,registry,candidate,profile):
+        context = bound_target(host,snapshot,engine) if bound is None else bound_target(host,snapshot,engine,bound=bound)
+        with context as (memory,registry,candidate,profile):
             instances=host._ability_instances_from_candidate(memory,candidate,allow_global_scan=False)
             for instance in instances:
                 if instance.class_rawcode!=int.from_bytes(b'ATal','big'):continue

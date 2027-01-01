@@ -1,21 +1,43 @@
 """abilities operations; transport and lifecycle belong to GameSession."""
-from war3_selection_protocol import SIGNATURES
+from war3_protocols.selection import SIGNATURES
 
 class AbilitiesService:
+    def bound_skill_group(self, kind, refs, skills, **options):
+        from war3_operations import protocol
+        from war3_protocols.unit_bindings import validate_refs
+        if kind not in ('hidden_skills','effect_group'):
+            raise ValueError('Unknown skill group')
+        refs=validate_refs(refs)
+        _, module=protocol(kind)
+        request=dict(refs=refs,skills=skills,**options)
+        def build(entries,tls):
+            with self.memory_factory(self.pid) as memory:
+                registry,_,_=self.session.prepare(memory)
+                self.session.require_write()
+                for ref in refs:
+                    self.session.resolve(memory,registry,ref)
+                resolver=self.session.profile.section('addresses')['unit_resolver']
+                return module.build_work(entries,tls,base=registry.base,
+                    unit_resolver=registry.base+resolver,**request)
+        return self._execute(kind,tuple(name for name,_ in module.SIGNATURES),build,
+            lambda data,count:module.decode_work(data,count,**request),
+            dict(skills=skills,expected_count=len(refs),remove=options.get('remove',False)))
+
     def ability_definitions(self, codes):
-        from war3_ability_definition_protocol import SIGNATURES, build_work, decode_work
+        from war3_protocols.ability_definition import SIGNATURES, build_work, decode_work
         codes = tuple(codes)
         return self._execute('ability_definition', tuple(n for n, _ in SIGNATURES),
             lambda entries, tls: build_work(entries, tls, codes), decode_work,
             dict(rawcodes=codes))
 
     def direct_cast(self, rawcode, action, *, mode=3, passes=1, area=100000.0, state=None):
-        from war3_direct_cast_protocol import SIGNATURES as CAST, build_work, decode_work
-        from war3_game_profile import current_profile
+        from war3_protocols.direct_cast import SIGNATURES as CAST, build_work, decode_work
+        from war3_adapter.profile import current_profile
         def build(entries, tls):
-            from war3_object_registry import ObjectRegistry24268
             with self.memory_factory(self.pid) as memory:
-                base = ObjectRegistry24268.attach(memory).base
+                registry, _, _ = self.session.prepare(memory)
+                self.session.require_write()
+                base = registry.base
             return build_work(entries, tls, module_base=base,
                 unit_resolver=base+current_profile().section('addresses')['unit_resolver'],
                 action=action, rawcode=rawcode, mode=mode, passes=passes, area=area, state=state)
@@ -23,7 +45,7 @@ class AbilitiesService:
             build, decode_work, dict(rawcode=rawcode, action=action, mode=mode, passes=passes))
 
     def ability_batch(self,rawcode,action=0,level=0,target_unit=0,*,aura=None):
-        from war3_ability_protocol import AURA_SIGNATURES,SIGNATURES as ABILITIES,build_work as build,decode_work as decode
+        from war3_protocols.ability import AURA_SIGNATURES,SIGNATURES as ABILITIES,build_work as build,decode_work as decode
         if (isinstance(rawcode,bool) or not isinstance(rawcode,int) or not 0<rawcode<=0xffffffff
             or isinstance(action,bool) or not isinstance(action,int) or action not in range(6)
             or isinstance(level,bool) or not isinstance(level,int) or not 0<=level<=100000
@@ -35,7 +57,7 @@ class AbilitiesService:
 
 
     def ability_field_batch(self, rawcode, level, action, fields, target_unit=0):
-        from war3_ability_field_protocol import (
+        from war3_protocols.ability_field import (
             SIGNATURES as FIELD_SIGNATURES,
             build_work as build,
             decode_work as decode,
@@ -60,7 +82,7 @@ class AbilitiesService:
 
 
     def effect_batch(self, rawcode, action, x_bits=0, y_bits=0, *, area_bits=0, passes=1, use_unit_position=False):
-        from war3_effect_protocol import SIGNATURES as EFFECT_SIGNATURES, build_work as build, decode_work as decode
+        from war3_protocols.effect import SIGNATURES as EFFECT_SIGNATURES, build_work as build, decode_work as decode
         if (isinstance(rawcode, bool) or not isinstance(rawcode, int) or not 0 < rawcode <= 0xFFFFFFFF
                 or isinstance(action, bool) or action not in range(1, 5)
                 or any(isinstance(value, bool) or not isinstance(value, int)
@@ -85,7 +107,7 @@ class AbilitiesService:
 
 
     def world_effect_batch(self, rawcode, action, success_limit=0):
-        from war3_world_effect_protocol import (
+        from war3_protocols.world_effect import (
             SIGNATURES as WORLD_EFFECT_SIGNATURES,
             build_work as build,
             decode_work as decode,
@@ -108,10 +130,10 @@ class AbilitiesService:
 
     def world_cast(self, rawcode, action, *, order_id=0, cast_kind=1, area=0.0,
                    source=0, ability_handle=0, target=0, prior_area=0, added=0):
-        from war3_world_cast_protocol import (
+        from war3_protocols.world_cast import (
             SIGNATURES as CAST_SIGNATURES, build_work, decode_work,
         )
-        from war3_selection_protocol import SIGNATURES as SELECTION_SIGNATURES
+        from war3_protocols.selection import SIGNATURES as SELECTION_SIGNATURES
         names = tuple(name for name, _ in SELECTION_SIGNATURES + CAST_SIGNATURES)
         return self._execute(
             'world_cast', names,

@@ -3,8 +3,8 @@ import time
 import math
 import sys
 from war3_engine_continuation import run_continuation, unstarted_continuation_proven
-from war3_game_session import ObjectAddress,session_scope
-from war3_object_registry import ObjectRegistry24268
+from war3_adapter.session import GameSession,ObjectAddress,session_scope
+from war3_adapter.runtime.object_registry import ObjectRegistry24268
 from war3_services.operation_trace import record_operation_phase
 
 
@@ -34,7 +34,11 @@ class HeldEffect:
         self.engine, self.rawcode, self.state = engine, rawcode, state
         self.closed = False
         with session_scope(engine.session),engine.memory_factory(engine.pid) as memory:
-            registry = ObjectRegistry24268.attach(memory)
+            if isinstance(engine.session, GameSession):
+                registry, _, _ = engine.session.prepare(memory)
+                engine.session.require_write()
+            else:
+                registry = ObjectRegistry24268.attach(memory)
             owner = registry.resolve_handle(memory, state['unit_full'])
             self.ref = engine.session.bind_unit(memory, registry,
                 ObjectAddress(memory.read_u64(owner+registry.layout['owner_data'])))

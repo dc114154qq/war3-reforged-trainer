@@ -1,25 +1,28 @@
 {
-  "version": "2.2.15",
-  "exe_sha256": "5970ea4b9993f923b4878e1284b97d736b9edc753a006aadc1d2b3d1300336f0",
-  "production_inputs": 565,
-  "packaged_modules": 213,
+  "version": "2.3.0",
+  "exe_sha256": "07077a92058515e1d94ba72e7c934d30718b707e7d1333d22e927ede21379ae1",
+  "production_inputs": 628,
+  "packaged_modules": 243,
   "native_dlls_sha256": {
-    "tools\\war3_bridge_24268.dll": "A339985B7D510DE4D77503310505195A92BFC2D84C69C77044810C09501D58AB",
+    "tools\\war3_bridge_24268.dll": "57AA0DBD98BDBA49B31603E76889BD98AB07D03F71662B56342ACD91E105FD04",
     "tools\\war3_mpq.dll": "6CD644F3C091C2FFF6430CBF612DBBF6657D8508941FBA2E925CAADFA7A04DA6",
     "tools\\war3_speed_clock.dll": "91FB4F87344EBA12EB21759EF426437601EFB93C256F6F82ADB22B92BCC2685E",
     "tools\\war3_talent_icon_display.dll": "54C0EDD2D639EB4AFD203D5A4222F13814A3ABD27BD694AACBA52545586DE386"
   },
-  "regression_tests": 1230,
+  "regression_tests": 1353,
   "hotkey_controls": 71,
   "panels": 18,
   "normal_safe_and_restricted_file_ui_verified": true,
   "update_in_place": true,
-  "real_2214_image_locked_during_upgrade": true,
-  "checked_upgrade_from": "2.2.14",
+  "checked_upgrade_from": [
+    "2.2.14",
+    "2.2.15"
+  ],
+  "busy_old_window_checked": true,
   "shortcut_preserved": true,
   "early_exit_rollback_checked": true,
-  "catalog_campaigns": 6,
-  "catalog_rows": 16517,
-  "air_and_structure_damage_verified_in_simulation": true,
-  "air_and_structure_damage_live_verified": false
+  "catalog_campaigns": 2,
+  "catalog_rows": 6846,
+  "comparison_game_build": "3.0.1.24371",
+  "live_tests_on_performance_candidate": true
 }

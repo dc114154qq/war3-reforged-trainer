@@ -42,8 +42,12 @@ static int UnitStatsFinite(uint32_t bits) {
     return (bits & 0x7f800000u) != 0x7f800000u;
 }
 
+static uint64_t RunUnitStats(UnitStatsWork *w, const SelectionWork *selected_units);
 __declspec(dllexport) uint64_t BridgeUnitStatsQuery(void) {
-    UnitStatsWork *w = (UnitStatsWork *)g_dispatch->work;
+    return RunUnitStats((UnitStatsWork *)g_dispatch->work, NULL);
+}
+
+static uint64_t RunUnitStats(UnitStatsWork *w, const SelectionWork *selected_units) {
     uint64_t count, defense_field;
     uint32_t i, matched = 0;
     if (!w || w->expected_tls != g_dispatch->tls_value ||
@@ -63,7 +67,9 @@ __declspec(dllexport) uint64_t BridgeUnitStatsQuery(void) {
     }
     defense_field = w->convert_unit_integer_field(UNIT_IF_DEFENSE_TYPE_RAWCODE);
     if (!defense_field) { w->error = 254; return 0; }
-    count = BridgeSelect();
+    if (selected_units) {
+        count = CopyReadSelection(&w->selection, selected_units);
+    } else count = BridgeSelect();
     if (!count || w->selection.error || !w->selection.destroyed || count != w->selection.count) {
         w->error = 255; return count;
     }

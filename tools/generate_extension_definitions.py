@@ -3,8 +3,8 @@ from __future__ import annotations
 import argparse, hashlib, json, re, sys, zipfile
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
-from war3_object_tables import parse_slk, parse_profile, _value
-from war3_3_extension_catalog import OFFICIAL_BACKPACKS, TALENT_PROBE_RAWCODES
+from war3_maps.object_tables import parse_slk, parse_profile, _value
+from war3_adapter.extension_catalog import OFFICIAL_BACKPACKS, TALENT_PROBE_RAWCODES
 from war3_new_equipment_catalog import EQUIPMENT
 
 SLKS=('AbilityData.slk','AbilityBuffData.slk','ItemData.slk','UnitAbilities.slk',

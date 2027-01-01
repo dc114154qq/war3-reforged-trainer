@@ -178,6 +178,11 @@ _GROUPS = {
         ((797,), ('复制之前没能确认游戏能识别副本所需的技能和物品。未开始创建副本。', 'The game interfaces could not verify the skills and items required for duplication. No duplicate was created.')),
     ),
     'unit_bindings': (((1,), _IDENTITY), ((2,), _SELECTION)),
+    'batch_write': (((1,), _REQUEST), ((5, 6, 7, 8, 913), _IDENTITY),
+                    ((2, 3, 4), _SELECTION), ((9, 264), _READBACK_FIELD)),
+    'panel_read': (((1, 5, 6, 7, 8), _IDENTITY), ((2, 3, 4, 9, 10, 11), _SELECTION)),
+    'inspect_fields': (((1,), _REQUEST), ((2, 3, 4), _SELECTION),
+                       ((5, 6, 7, 8), _IDENTITY), ((9, 10, 11), _READBACK_FIELD)),
     'talent_icon_control': (
         ((1,), _REQUEST),
         ((2,), ('游戏没有接受天赋图标显示组件的初始化，安装未完成。', 'The game did not accept initialization of the talent icon display component. Installation did not complete.')),
@@ -316,12 +321,24 @@ _GROUPS = {
     ),
 }
 
+_GROUPS['instant_move'] = _GROUPS['position'] + (
+    ((110,), ('当前视角无法确定鼠标落点，请恢复正常视角后重试。', 'Restore the normal camera view and try again.')),
+    ((111,), ('未能确认鼠标下方的地形高度，请指向可见地面后重试。', 'Point at visible ground and try again.')),
+    ((112,), _GROUPS['map_bounds'][1][1]),
+)
+
 NATIVE_REASONS = {
     (operation, code): reason
     for operation, groups in _GROUPS.items()
     for codes, reason in groups
     for code in codes
 }
+for _group in ('hidden_skills','effect_group'):
+    NATIVE_REASONS.update({(_group, code): reason for code, reason in (
+        (1,_REQUEST),(2,_SELECTION),(3,_SELECTION),(4,_SELECTION),(5,_IDENTITY),
+        (6,_IDENTITY),(7,_TARGET),(8,_IDENTITY),(9,_READBACK_FIELD))})
+NATIVE_REASONS['hidden_skills',23] = _IDENTITY
+NATIVE_REASONS['hidden_skills',29] = _READBACK_FIELD
 
 # A field-protocol offset identifies which row failed, not a separate cause.
 for _operation, _first_rejection, _count in (('ability_field', 97, 32), ('item_field', 106, 20)):

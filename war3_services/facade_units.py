@@ -40,7 +40,7 @@ class UnitsFacade:
 
     def set_selected_unit_invulnerable(self, enabled: bool) -> None:
         if uses_indexed_backend(self):
-            from war3_unit_action_protocol import ACTION_SET_INVULNERABLE
+            from war3_protocols.unit_action import ACTION_SET_INVULNERABLE
             return int(self._unit_action_result_24268(ACTION_SET_INVULNERABLE, value=int(bool(enabled)))["count"])
         self._run_elephant_unit_bool("SetUnitInvulnerable", enabled)
 
@@ -82,7 +82,7 @@ class UnitsFacade:
         if not 1 <= delta <= 1_000_000:
             raise ValueError("增加技能点数必须在 1 到 1000000 之间")
         if uses_indexed_backend(self):
-            from war3_unit_action_protocol import ACTION_ADD_SKILL_POINTS
+            from war3_protocols.unit_action import ACTION_ADD_SKILL_POINTS
             result = self._unit_action_result_24268(ACTION_ADD_SKILL_POINTS, value=delta)
             return int(result["changed"])
         self._run_bound_hero_progress(self.NATIVE_HELPER_OP_ADD_BOUND_HERO_SKILL_POINTS, delta)
@@ -91,28 +91,28 @@ class UnitsFacade:
 
     def is_selected_unit_invulnerable(self) -> bool:
         if uses_indexed_backend(self):
-            from war3_unit_action_protocol import ACTION_QUERY_INVULNERABLE
+            from war3_protocols.unit_action import ACTION_QUERY_INVULNERABLE
             return bool(self._unit_action_result_24268(ACTION_QUERY_INVULNERABLE)["rows"][0]["after"])
         return bool(self._query_elephant_unit_int("BlzIsUnitInvulnerable"))
 
 
     def set_selected_unit_pathing(self, enabled: bool) -> None:
         if uses_indexed_backend(self):
-            from war3_unit_action_protocol import ACTION_SET_PATHING
+            from war3_protocols.unit_action import ACTION_SET_PATHING
             return int(self._unit_action_result_24268(ACTION_SET_PATHING, value=int(bool(enabled)))["count"])
         self._run_elephant_unit_bool("SetUnitPathing", enabled)
 
 
     def set_selected_unit_paused(self, enabled: bool) -> None:
         if uses_indexed_backend(self):
-            from war3_unit_action_protocol import ACTION_SET_PAUSED
+            from war3_protocols.unit_action import ACTION_SET_PAUSED
             return int(self._unit_action_result_24268(ACTION_SET_PAUSED, value=int(bool(enabled)))["count"])
         self._run_elephant_unit_bool("PauseUnit", enabled)
 
 
     def is_selected_unit_paused(self) -> bool:
         if uses_indexed_backend(self):
-            from war3_unit_action_protocol import ACTION_QUERY_PAUSED
+            from war3_protocols.unit_action import ACTION_QUERY_PAUSED
             return bool(self._unit_action_result_24268(ACTION_QUERY_PAUSED)["rows"][0]["after"])
         return bool(self._query_elephant_unit_int("IsUnitPaused"))
 
@@ -162,34 +162,34 @@ class UnitsFacade:
 
     def reset_selected_unit_cooldown(self) -> None:
         if uses_indexed_backend(self):
-            from war3_unit_action_protocol import ACTION_RESET_COOLDOWN
+            from war3_protocols.unit_action import ACTION_RESET_COOLDOWN
             return int(self._unit_action_result_24268(ACTION_RESET_COOLDOWN)["count"])
         self._run_elephant_unit_void("UnitResetCooldown")
 
 
     def kill_selected_unit(self) -> None:
         if uses_indexed_backend(self):
-            from war3_unit_action_protocol import ACTION_KILL
+            from war3_protocols.unit_action import ACTION_KILL
             return int(self._unit_action_result_24268(ACTION_KILL)["count"])
         self._run_elephant_unit_void("KillUnit")
 
 
     def remove_selected_unit(self) -> None:
         if uses_indexed_backend(self):
-            from war3_unit_action_protocol import ACTION_REMOVE
+            from war3_protocols.unit_action import ACTION_REMOVE
             return int(self._unit_action_result_24268(ACTION_REMOVE)["count"])
         self._run_elephant_unit_void("RemoveUnit")
 
 
     def explode_selected_unit(self) -> None:
         if uses_indexed_backend(self):
-            from war3_unit_action_protocol import ACTION_EXPLODE
+            from war3_protocols.unit_action import ACTION_EXPLODE
             return int(self._unit_action_result_24268(ACTION_EXPLODE)["count"])
         self._run_bound_simple_unit_actions((("SetUnitExploded", True), ("KillUnit", None)))
 
 
     def set_selected_unit_scale(self, scale: float) -> float:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         _al = current_profile().section("layouts")
         target = float(scale)
         if not 0.01 <= target <= 100.0:
@@ -198,7 +198,7 @@ class UnitsFacade:
         if uses_indexed_backend(self):
             candidate, _handle = self._direct_selected_context()
             with self._process_memory(write=True) as memory:
-                from war3_object_registry import ObjectRegistry24268
+                from war3_adapter.runtime.object_registry import ObjectRegistry24268
                 registry = self._classic_object_registry or ObjectRegistry24268.attach(memory)
                 self._classic_object_registry = registry
                 identity = (candidate.handle, candidate.owner_address)
@@ -232,7 +232,7 @@ class UnitsFacade:
             raise ValueError("单位大小必须在 0.01 到 100 之间")
         target = coerce_finite_float32(target)
         if uses_indexed_backend(self):
-            from war3_unit_action_protocol import ACTION_SET_SCALE
+            from war3_protocols.unit_action import ACTION_SET_SCALE
             bits = self._float_bits(target)
             return int(self._unit_action_result_24268(
                 ACTION_SET_SCALE,
@@ -259,8 +259,29 @@ class UnitsFacade:
         return int(results[1].result)
 
 
+    def _project_mouse_once(self):
+        """Reuse instant move's read-only projection without selecting or moving units."""
+        if getattr(self, '_game_session', None) is None:
+            return None
+        engine = self._engine_instance_24268()
+        if not getattr(engine, 'supports_instant_move', lambda: False)():
+            return None
+        from war3_services.cursor import projection_viewport
+        from war3_services.operation_trace import active_trace
+        snapshot, size, scale = projection_viewport(self.hwnd, {})
+        result = engine.instant_move((*size, *snapshot['screen']), preview=True)
+        trace = active_trace()
+        if trace is not None:
+            trace.record('mouse_projection', camera=result['camera'], client_size=size,
+                         screen_scale=scale, heights=result['heights'], bounds=result['bounds'],
+                         landing_point=(result['target_x'], result['target_y']))
+        return result
+
     def query_mouse_world_position(self) -> tuple[float, float]:
         if uses_indexed_backend(self):
+            projection = UnitsFacade._project_mouse_once(self)
+            if projection is not None:
+                return projection['target_x'], projection['target_y']
             snapshot = self.camera_snapshot_24268()
             if getattr(self,'_game_session',None) is not None:
                 from war3_services.cursor import projection_viewport
@@ -384,8 +405,16 @@ class UnitsFacade:
             ),))[0]
             return int(result.result), self._float_from_bits(result.arg0), self._float_from_bits(result.arg0 >> 32)
 
-        # Resolve the mouse once, then use one object snapshot and one process
-        # handle for the whole selection. No per-unit native callbacks occur.
+        # Choose the bridge before any move. Never replay a failed placement.
+        if getattr(self, '_game_session', None) is not None:
+            engine = self._engine_instance_24268()
+            if engine.supports_instant_move():
+                from war3_services.cursor import projection_viewport
+                snapshot, size, _ = projection_viewport(self.hwnd, {})
+                result = engine.instant_move((*size, *snapshot['screen']))
+                return result['count'], result['target_x'], result['target_y']
+
+        # Earlier bridge builds still have the separate read and move queries.
         x, y = self.query_mouse_world_position()
         count = self.set_selected_group_position(x, y)
         return int(count), x, y

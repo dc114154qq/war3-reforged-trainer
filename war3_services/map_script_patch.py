@@ -12,14 +12,14 @@ import time
 import traceback
 import uuid
 
-from war3_mpq import Archive, canonical_name, normalize_classic_header
-from war3_object_tables import DefinitionError, campaign_maps, map_data_mode
-from war3_jass_parser import boundaries, inject, tokens
-from war3_map_script_runtime import PRESETS
-from war3_huolong_runtime import generate, usage, REVISION, SOURCE_SHA256, configuration
-from war3_huolong_catalog import catalogue_entries
-from war3_script_features import ScriptOptions, PROTECTED_ABILITIES, PROTECTED_ITEMS
-from war3_script_validation import check_script
+from war3_maps.mpq import Archive, canonical_name, normalize_classic_header
+from war3_maps.object_tables import DefinitionError, campaign_maps, map_data_mode
+from war3_maps.jass_parser import boundaries, inject, tokens
+from war3_maps.script_runtime import PRESETS
+from war3_maps.huolong.runtime import generate, usage, REVISION, SOURCE_SHA256, configuration
+from war3_services.huolong_catalog import catalogue_entries
+from war3_maps.script_features import ScriptOptions, PROTECTED_ABILITIES, PROTECTED_ITEMS
+from war3_maps.script_validation import check_script
 from war3_services.map_catalog import scan_map_catalog, baseline
 # Reuse the existing verified archive primitives without changing the old
 # definition algorithm or invoking its definition merge for a script-only job.

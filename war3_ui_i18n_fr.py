@@ -2273,6 +2273,8 @@ _FR_FROM_ENGLISH = {
     'The game rejected the hero’s skill-point change. Reload the hero to check the current points.': 'Le jeu a refusé la modification des points de compétence du héros. Rechargez le héros pour vérifier les points actuels.',
     'The unit list for the requested range could not be fully processed. Refresh to check which units were affected.': 'La liste des unités de la zone demandée n’a pas pu être traitée entièrement. Actualisez pour vérifier quelles unités ont été affectées.',
     'No completed targets were reported. Check whether the map has units that meet the operation’s requirements.': 'Aucune cible terminée n’a été signalée. Vérifiez que la carte contient des unités remplissant les conditions de l’opération.',
+    'Restore the normal camera view and try again.': 'Rétablissez la vue normale de la caméra et réessayez.',
+    'Point at visible ground and try again.': 'Placez le curseur sur un sol visible et réessayez.',
     'No valid map bounds were available. Wait for the map to finish loading and try again.': 'Aucune limite de carte valide n’était disponible. Attendez la fin du chargement de la carte et réessayez.',
     'The game did not return a valid ground height for these coordinates. Move the mouse over visible ground and try again.': 'Le jeu n’a pas renvoyé de hauteur de sol valide pour ces coordonnées. Placez la souris sur un sol visible et réessayez.',
     'The game did not return usable unit coordinates during position readback. Reload the current position.': 'Le jeu n’a pas renvoyé de coordonnées d’unité exploitables lors de la relecture de position. Rechargez la position actuelle.',

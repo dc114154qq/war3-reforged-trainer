@@ -476,6 +476,7 @@ ID_CATALOG = get_id_catalog()
 CATALOG_COUNTS = {kind: len(entries) for kind, entries in ID_CATALOG.items()}
 
 
+@lru_cache(maxsize=64)
 def search_id_entries(kind: str, query: str = "") -> tuple[War3IdEntry, ...]:
     entries = ID_CATALOG.get(kind, ())
     needle = query.strip().casefold()

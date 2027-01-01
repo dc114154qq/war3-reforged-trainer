@@ -2,7 +2,7 @@
 from pathlib import Path
 import hashlib,subprocess,sys,tempfile,zipfile
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
-from war3_mpq import DLL_SHA256
+from war3_maps.mpq import DLL_SHA256
 
 
 def prepare():

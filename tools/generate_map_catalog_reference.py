@@ -3,7 +3,7 @@ from pathlib import Path
 import argparse,base64,hashlib,json,sys,zlib
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from tools.generate_forsaken_equipment_catalog import slk,sections
-from war3_map_objects import profile
+from war3_maps.objects import profile
 
 
 def generate(source,destination):

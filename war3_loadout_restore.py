@@ -19,7 +19,7 @@ def plan_choices(host):
 
 def _batch_native_candidates(host,candidates):
     """Resolve full identities once; identical unit codes are not identities."""
-    from war3_game_session import GameSession,NativeHandle,UnitRef
+    from war3_adapter.session import GameSession,NativeHandle,UnitRef
     if not isinstance(getattr(host,'_game_session',None),GameSession):return None
     refs=host._capture_unit_refs_24268(tuple(candidate for candidate,_ in candidates))
     bindings=host._engine_instance_24268().bind_unit_refs(refs,strict_selection=True)
@@ -194,7 +194,7 @@ def _regenerate_loadout(host, saved, before, slot_types, runtime):
     key = (int(getattr(host, 'pid', 0)), target)
     # Detect a missing classic staging slot before generating any plan items.
     # Definition checks are reused only within this restore, never across maps.
-    from war3_game_session import GameSession
+    from war3_adapter.session import GameSession
     if needed and isinstance(getattr(host,'_game_session',None),GameSession):
         from war3_services.equipment_effects import preflight_creation, require_creation_capacity
         checked=set()

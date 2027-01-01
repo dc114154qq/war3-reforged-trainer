@@ -8,7 +8,8 @@ import tempfile
 import threading
 import winreg
 
-from war3_game_session import ObjectAddress, selection_read_scope, session_scope
+from war3_adapter.capabilities import is_exact_24371_r2
+from war3_adapter.session import ObjectAddress, selection_read_scope, session_scope
 from war3_services.operation_trace import SkillTrace
 
 MODEL_SHA256 = '6a9a96be2837ffa077b29020e5c50ec407c7ab3925737a7f0d8fa85f7837c84f'
@@ -122,8 +123,7 @@ def cast(host):
     session = engine.session
     with selection_read_scope(host, session):
         profile = session.profile
-        if (profile.selection_report()['mode'] != 'exact' or profile.id != 'war3-3.0.1.24371-r2'
-                or profile.fingerprint != (34404, 1792442231, 236904448)):
+        if not is_exact_24371_r2(profile):
             raise ValueError('灰烬审判特效目前支持魔兽 3.0.1.24371')
         try:
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Blizzard Entertainment\Warcraft III') as key:
@@ -132,8 +132,14 @@ def cast(host):
             enabled = 0
         if enabled != 1:
             raise ValueError('灰烬审判需要魔兽开启本地文件读取，开启后请重启游戏')
-        x, y = host.query_mouse_world_position()
-        radius = radius_for_point(engine.map_bounds(), x, y)
+        projection = getattr(host, '_project_mouse_once', lambda: None)()
+        if projection is None:
+            x, y = host.query_mouse_world_position()
+            bounds = engine.map_bounds()
+        else:
+            x, y = projection['target_x'], projection['target_y']
+            bounds = projection['bounds']
+        radius = radius_for_point(bounds, x, y)
         model = install_model(process_executable_path(host.pid))
         with SkillTrace(host, Win10ReadLogger, dict(operation='ashen_verdict', x=x, y=y,
                         radius=radius, model=model.name, model_sha256=MODEL_SHA256)) as trace:

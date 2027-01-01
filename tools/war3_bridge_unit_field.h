@@ -177,15 +177,22 @@ static uint8_t UnitFieldWrite(UnitFieldWork *w,uint64_t unit,UnitFieldSpec *f,ui
     if(f->kind==2u)return ((uint8_t (*)(uint64_t,uint32_t,float *))h)(unit,f->id,&v.real);
     return ((uint8_t (*)(uint64_t,uint32_t,uint32_t))h)(unit,f->id,bits);
 }
+static uint64_t RunUnitFields(UnitFieldWork *w, const SelectionWork *selected_units);
 __declspec(dllexport) uint64_t BridgeUnitFieldQuery(void) {
-    UnitFieldWork *w=(UnitFieldWork *)g_dispatch->work;uint32_t count,i,j,matched=0;
+    return RunUnitFields((UnitFieldWork *)g_dispatch->work, NULL);
+}
+
+static uint64_t RunUnitFields(UnitFieldWork *w, const SelectionWork *selected_units) {
+    uint32_t count,i,j,matched=0;
     if(!w || w->expected_tls!=g_dispatch->tls_value || w->action>1u || !w->count || w->count>32u ||
        (!!w->target_unit!=!!w->rawcode) || (w->action && (!w->target_unit || w->count!=1u))){if(w)w->error=910;return 0;}
     for(j=0;j<w->count;++j){UnitFieldSpec *f=&w->fields[j];
         if(f->id==0x736b696eu && (w->count!=1u || f->kind!=1u || f->weapon)){w->error=911;return 0;}
         if(!f->id || f->kind>2u || f->weapon>2u || !w->handlers[f->kind+(f->weapon?3u:0u)] ||
            (w->action && !w->handlers[6u+f->kind+(f->weapon?3u:0u)])){w->error=911;return 0;}}
-    count=(uint32_t)BridgeSelect();
+    if (selected_units) {
+        count = CopyReadSelection(&w->selection, selected_units);
+    } else count=(uint32_t)BridgeSelect();
     if(!count || w->selection.error || !w->selection.destroyed || count!=w->selection.count){w->error=912;return count;}
     for(i=0;i<count;++i){SelectionRow *row=&w->selection.rows[i];
         if(w->target_unit && row->unit!=w->target_unit){w->statuses[i]=2u;++w->completed;continue;}++matched;

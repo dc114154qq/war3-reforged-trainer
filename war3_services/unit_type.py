@@ -2,7 +2,7 @@
 import re
 from dataclasses import replace
 
-from war3_game_session import ObjectAddress, UnitRef, session_scope
+from war3_adapter.session import ObjectAddress, UnitRef, session_scope
 from war3_contracts import UnitMemoryField
 from war3_services.operation_trace import SkillTrace
 
@@ -26,7 +26,7 @@ def type_code_field(code):
 
 
 def model_field(host, candidate, value=None):
-    from war3_unit_field_protocol import SKIN_ID
+    from war3_protocols.unit_field import SKIN_ID
     target = 0
     if value is not None:
         if not isinstance(value, str) or not re.fullmatch('[A-Za-z0-9_]{4}', value.strip()):

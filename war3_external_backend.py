@@ -1,8 +1,8 @@
 """External-memory vertical slice; preserve proven property validation semantics."""
 
-from war3_game_profile import profile_scope
-from war3_game_session import ObjectAddress, OperationEvidence
-from war3_capabilities import CapabilitySet
+from war3_adapter.profile import profile_scope
+from war3_adapter.session import ObjectAddress, OperationEvidence
+from war3_adapter.capabilities import CapabilitySet
 
 
 class ExternalMemoryBackend:
@@ -25,13 +25,13 @@ class ExternalMemoryBackend:
         return result
 
     def read_player_properties(self, memory, registry, player, player_id):
-        from war3_player_resources import read_player_properties
+        from war3_adapter.runtime.player_resources import read_player_properties
 
         CapabilitySet(self.session.profile).require("resources")
         return read_player_properties(memory, registry, player, player_id)
 
     def selected_units(self, memory):
-        from war3_classic_selection import read_player_selection
+        from war3_adapter.runtime.classic_selection import read_player_selection
 
         registry, context, mode = self.session.prepare(memory)
         if self.session.profile.data['status'] == 'discovered':

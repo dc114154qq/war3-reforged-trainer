@@ -6,7 +6,7 @@ from dataclasses import replace
 import sys,threading,time
 from war3_metadata import APP_VERSION,PRODUCT_EDITION_LABEL,PRODUCT_READ_MODE
 from war3_contracts import ResourceCache,UnitMemoryField,UnitSelectionSummary,AbilityFieldSnapshot,ItemFieldSnapshot
-from war3_3_extension_catalog import EQUIPMENT_SLOT_NAMES,EQUIPMENT_TYPE_NAMES,OFFICIAL_BACKPACKS
+from war3_adapter.extension_catalog import EQUIPMENT_SLOT_NAMES,EQUIPMENT_TYPE_NAMES,OFFICIAL_BACKPACKS
 from war3_3_stats import STAT_DETAIL_SPECS
 from war3_id_catalog import CATALOG_COUNTS,search_id_entries
 from war3_ui_i18n import detect_ui_language,translate_ui_text

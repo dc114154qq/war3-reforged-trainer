@@ -72,7 +72,7 @@ def _released_skill_failure(exc, rawcode, level):
 
 def run_indexed_bundle(host, bundle, *, apply_entry=None):
     from war3_error_messages import describe_error
-    from war3_game_session import GameSession, SessionError
+    from war3_adapter.session import GameSession, SessionError
     from war3_services.operation_trace import SkillTrace, active_trace
 
     session = getattr(host, '_game_session', None)

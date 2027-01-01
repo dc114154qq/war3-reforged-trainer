@@ -9,7 +9,7 @@ ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
 
 def generate(profile,capture,base=None):
     from capstone import Cs,CS_ARCH_X86,CS_MODE_64
-    from war3_profile_discovery import DiscoveryImage,ImageSegment
+    from war3_adapter.discovery.core import DiscoveryImage,ImageSegment
     metadata=json.loads((capture/'capture.json').read_text(encoding='utf8'))
     if tuple(metadata['fingerprint'])!=profile.fingerprint:raise ValueError('Capture and source adapter identities differ')
     segments=[]
@@ -59,7 +59,7 @@ def generate(profile,capture,base=None):
     semantic_path=ROOT/'profiles/discovery/semantics.json'
     if semantic_path.is_file():
         semantics=json.loads(semantic_path.read_text(encoding='utf8'))
-        from war3_profile_discovery import RECIPE_VERSION
+        from war3_adapter.discovery.core import RECIPE_VERSION
         if semantics['recipe_version'] != RECIPE_VERSION:
             raise ValueError('Semantic witness recipe version differs')
         refs['semantic_fields']=semantics['consumers']
@@ -87,8 +87,8 @@ def main():
     parser=argparse.ArgumentParser();parser.add_argument('--profile',type=Path,required=True)
     parser.add_argument('--capture',type=Path,required=True);parser.add_argument('--base',type=lambda s:int(s,0))
     parser.add_argument('--output',type=Path,required=True);args=parser.parse_args()
-    from war3_game_profile import load_profile
-    from war3_profile_discovery import atomic_json,RECIPE_VERSION
+    from war3_adapter.profile import load_profile
+    from war3_adapter.discovery.core import atomic_json,RECIPE_VERSION
     profile=load_profile(args.profile)
     book=json.loads(args.output.read_text(encoding='utf8')) if args.output.exists() else {'recipe_version':RECIPE_VERSION,'sources':{}}
     if book['recipe_version']!=RECIPE_VERSION:raise ValueError('Recipe schema differs')

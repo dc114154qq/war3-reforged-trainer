@@ -14,7 +14,7 @@ import argparse, base64, json, re, sys, zlib
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from tools.generate_3_catalog_translations import clean, first, slk, strings_from, values_from
 from war3_id_catalog import ID_CATALOG
-from war3_map_objects import plain_text
+from war3_maps.objects import plain_text
 
 PATTERNS = {
     'item': ('ItemStrings.txt', 'ItemSkinStrings.txt'),

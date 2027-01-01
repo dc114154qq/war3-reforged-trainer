@@ -71,7 +71,7 @@ def restore_scope(host, target, name):
         return
     runtime = RestoreRuntime(host, target, name)
     token = _RESTORE.set(runtime)
-    from war3_game_session import GameSession
+    from war3_adapter.session import GameSession
     if isinstance(getattr(host, '_game_session', None), GameSession):
         from war3_backend import Win10ReadLogger
         try:

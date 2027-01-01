@@ -2,7 +2,7 @@
 import math
 import struct
 
-from war3_adapter_properties import BasicFieldCatalog
+from war3_adapter.providers.properties import BasicFieldCatalog
 
 # Compatibility catalog; offsets are resolved from the active profile.
 FIELDS = BasicFieldCatalog()
@@ -11,7 +11,7 @@ POSITION_TAG = 0x607063755E70726F
 
 
 def property_snapshot(memory, registry, candidate):
-    from war3_game_profile import current_profile
+    from war3_adapter.profile import current_profile
     profile = getattr(registry, "profile", None) or current_profile()
     return profile.adapter.properties.property_snapshot(
         memory, registry, candidate, REAL_TAG, POSITION_TAG,
@@ -25,7 +25,7 @@ def write_basic_fields(memory, registry, candidate, requested):
         raise ValueError("Invalid basic field request")
     if not values:
         return {}
-    from war3_game_profile import current_profile
+    from war3_adapter.profile import current_profile
     profile = getattr(registry, "profile", None) or current_profile()
     adapter = profile.adapter.properties
     snapshot = property_snapshot(memory, registry, candidate)

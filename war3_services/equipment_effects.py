@@ -1,9 +1,9 @@
 """Ordinary items use native equip/remove; object classification belongs to a session."""
 from collections import Counter
 import struct
-from war3_game_session import FullHandle, ObjectAddress, NativeHandle, session_scope
-from war3_game_profile import profile_scope, current_profile
-from war3_selection_protocol import SIGNATURES as SELECTION
+from war3_adapter.session import FullHandle, ObjectAddress, NativeHandle, session_scope
+from war3_adapter.profile import profile_scope, current_profile
+from war3_protocols.selection import SIGNATURES as SELECTION
 
 
 def skipped_snapshot(snapshot, rawcode):
@@ -16,9 +16,9 @@ def skipped_snapshot(snapshot, rawcode):
 
 def preflight_creation(host, rawcode, target):
     """No pickup event: temporary object is inspected and removed in one callback."""
-    from war3_game_session import GameSession
+    from war3_adapter.session import GameSession
     from war3_backend import ProcessMemory
-    from war3_item_safety_protocol import SIGNATURES, build_work, decode_work
+    from war3_protocols.item_safety import SIGNATURES, build_work, decode_work
     engine=host._engine_instance_24268()
     # Legacy test hosts have no live session and cannot dispatch a game callback.
     if not isinstance(getattr(engine,'session',None),GameSession):
@@ -90,11 +90,11 @@ def classify_state(host, snapshot, slot, area, *, destruction=False):
     from war3_backend import ProcessMemory
     engine=host._engine_instance_24268();session=engine.session
     candidate,_=host._direct_selected_context()
-    from war3_3_extension_catalog import OFFICIAL_BACKPACKS
+    from war3_adapter.extension_catalog import OFFICIAL_BACKPACKS
     if snapshot[area][slot]['rawcode'] in {int.from_bytes(x.encode('ascii'),'big') for x in OFFICIAL_BACKPACKS}:
         raise RuntimeError('背包入口物品不能放进装备槽；请保持在经典物品栏中')
     definition=preflight_creation(host,int(snapshot[area][slot]['rawcode']),int(snapshot['target_unit']))
-    from war3_equipment_effect_protocol import ORDINARY_CLASSES
+    from war3_protocols.equipment_effect import ORDINARY_CLASSES
     if not destruction and (definition.get('equipment_type') or definition.get('original_class') not in ORDINARY_CLASSES):
         raise RuntimeError('普通物品原生分类不匹配，未执行装备写入')
     with ProcessMemory(host.pid) as memory:
@@ -126,7 +126,7 @@ def classify_state(host, snapshot, slot, area, *, destruction=False):
 
 def build_bound_work(host,state,entries,tls,action,slot):
     from war3_backend import ProcessMemory
-    from war3_equipment_effect_protocol import build_work
+    from war3_protocols.equipment_effect import build_work
     session=host._engine_instance_24268().session
     if state['item'].epoch!=session.epoch or state['unit'].session!=session.identity:
         raise RuntimeError('地图或进程身份在装备操作前已变化')
@@ -142,7 +142,7 @@ def build_bound_work(host,state,entries,tls,action,slot):
 
 def guard_drop(host,snapshot,slot):
     """Repair an inherited classifier before invoking the ordinary native drop."""
-    from war3_game_session import GameSession
+    from war3_adapter.session import GameSession
     if not isinstance(getattr(host._engine_instance_24268(),'session',None),GameSession):return snapshot
     state=classify_state(host,snapshot,slot,'bag',destruction=True)
     if state['flags']&current_profile().adapter.items.layout["equipment_mask"] and not state['cached_type']:
@@ -151,7 +151,7 @@ def guard_drop(host,snapshot,slot):
 
 
 def repair_bag(host,before,slot):
-    from war3_equipment_effect_protocol import SIGNATURES,TRANSFER_SIGNATURES,decode_work
+    from war3_protocols.equipment_effect import SIGNATURES,TRANSFER_SIGNATURES,decode_work
     session=host._engine_instance_24268().session
     with session.lock:
         state=classify_state(host,before,slot,'bag')
@@ -176,7 +176,7 @@ def repair_bag(host,before,slot):
 def repair_equipment(host, before):
     """Rehydrate inherited instance classifiers in place, without equip events."""
     from war3_backend import ProcessMemory
-    from war3_equipment_effect_protocol import SIGNATURES,TRANSFER_SIGNATURES,decode_work,ORDINARY_CLASSES
+    from war3_protocols.equipment_effect import SIGNATURES,TRANSFER_SIGNATURES,decode_work,ORDINARY_CLASSES
     engine=host._engine_instance_24268();session=engine.session
     kinds=(1,2,3,4,5,5,6,7,8)
     repaired=[];skipped=[]
@@ -225,7 +225,7 @@ def repair_equipment(host, before):
 
 
 def destroy(host,before,slot,area,*,expected=None):
-    from war3_equipment_effect_protocol import SIGNATURES,TRANSFER_SIGNATURES,decode_work
+    from war3_protocols.equipment_effect import SIGNATURES,TRANSFER_SIGNATURES,decode_work
     session=host._engine_instance_24268().session
     with session.lock:
         state=classify_state(host,before,slot,area,destruction=True)
@@ -250,7 +250,7 @@ def destroy(host,before,slot,area,*,expected=None):
 
 def perform(host, before, source_slot, equipment_slot, *, equip):
     from war3_backend import ProcessMemory
-    from war3_equipment_effect_protocol import SIGNATURES,TRANSFER_SIGNATURES,build_work,decode_work
+    from war3_protocols.equipment_effect import SIGNATURES,TRANSFER_SIGNATURES,build_work,decode_work
     engine=host._engine_instance_24268();session=engine.session
     with session.lock:
         state=classify_state(host,before,source_slot,'bag' if equip else 'equipment')
@@ -321,7 +321,7 @@ def perform(host, before, source_slot, equipment_slot, *, equip):
 def transfer_created(host, target, native_item, rawcode):
     """Bind a generated classic instance and move it through native bag insertion."""
     from war3_backend import ProcessMemory
-    from war3_equipment_effect_protocol import SIGNATURES, TRANSFER_SIGNATURES, build_work, decode_work
+    from war3_protocols.equipment_effect import SIGNATURES, TRANSFER_SIGNATURES, build_work, decode_work
     engine=host._engine_instance_24268(); session=engine.session
     classic=host.item_batch_24268()
     units=[row for row in classic['rows'] if int(row['handle'])==int(target)]

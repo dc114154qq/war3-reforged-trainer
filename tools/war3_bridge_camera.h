@@ -16,8 +16,7 @@ _Static_assert(sizeof(CameraWork) == 256, "CameraWork ABI");
 __declspec(dllexport) const uint32_t camera_batch_abi[3] = {0x24268079u, 216u, 256u};
 static float CameraReal(uint32_t bits){union{uint32_t bits;float value;}v;v.bits=bits;return v.value;}
 
-__declspec(dllexport) uint64_t BridgeCameraQuery(void) {
-    CameraWork *w = (CameraWork *)g_dispatch->work;
+static uint64_t ReadCamera(CameraWork *w) {
     uint32_t index;
     if (!w) return 0;
     if (w->expected_tls != g_dispatch->tls_value || !w->target_x || !w->target_y ||
@@ -47,4 +46,8 @@ __declspec(dllexport) uint64_t BridgeCameraQuery(void) {
         return 0;
     }
     return (uint64_t)w->screen[0] | ((uint64_t)w->screen[1] << 32);
+}
+
+__declspec(dllexport) uint64_t BridgeCameraQuery(void) {
+    return ReadCamera((CameraWork *)g_dispatch->work);
 }

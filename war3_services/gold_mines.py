@@ -1,6 +1,6 @@
 """Mine resources through the session's existing native execution backend."""
 import re
-from war3_gold_mine_protocol import MAX_AMOUNT, SIGNATURES, SELECTION, build_work, decode_work
+from war3_protocols.gold_mine import MAX_AMOUNT, SIGNATURES, SELECTION, build_work, decode_work
 
 def parse_amount(text):
     if isinstance(text,bool) or not re.fullmatch(r'[0-9]+',str(text).strip()):

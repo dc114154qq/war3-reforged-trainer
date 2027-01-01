@@ -2,7 +2,7 @@
 
 本地实现基于下载取得的 HkeW3mModifier 2.06 所附 **HKE 1.25B** 脚本，原作者为火龙 / WuHansen。2.06 是桌面工具版本，1.25B 是它附带的地图脚本版本。下载镜像并非作者的当前维护站，不将镜像的上传日期视为脚本更新时间。
 
-来源：<https://github.com/j8383888/War3Tool/tree/master/HkeW3mModifier2.06>。固定 Git blob 与 SHA256 见 `tools/prepare_huolong_classic.py` 和 `war3_huolong_data.py`；只将 g.j/f.j/m.j 文本加入构建，旧 EXE 不运行、不随新 EXE 打包。原始作者署名与菜单中的作者信息保留，不将原版脚本宣称为本项目原创。
+来源：<https://github.com/j8383888/War3Tool/tree/master/HkeW3mModifier2.06>。固定 Git blob 与 SHA256 见 `tools/prepare_huolong_classic.py` 和 `war3_maps/huolong/data.py`；只将 g.j/f.j/m.j 文本加入构建，旧 EXE 不运行、不随新 EXE 打包。原始作者署名与菜单中的作者信息保留，不将原版脚本宣称为本项目原创。
 
 静态清点原版为196个函数、146处菜单按钮创建、17处对话框事件注册、4处方向键注册。保留原版帮助、命令、方向键、参数默认值及正常动作函数，通过短名称前缀隔离地图符号。主菜单增加翻页和下述功能，复用原主菜单对话框及点击事件，没有单独的增强主菜单。
 

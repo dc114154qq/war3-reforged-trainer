@@ -1,9 +1,12 @@
 """Decode failure details without changing the operation success contract."""
 import struct
 
+from war3_operations import protocol
+
 # Additional observations are intentionally kept outside *_status so they do
 # not affect write, continuation or cleanup decisions in the engine.
 _EXTRA_FAILURE_WORDS = {
+    'instant_move': (532, 536, 528),
     'production_template': (7540, 7536, 7548),
     'ashen_verdict': (332, 336, 340),
     'unit_field':             (608, 604, 612),
@@ -11,6 +14,11 @@ _EXTRA_FAILURE_WORDS = {
     'ability_definition':     (20, 24, None),
     'talent_order':           (536, 540, None),
     'unit_bindings':          (504, 508, None),
+    'panel_read':             (1288, 1292, None),
+    'inspect_fields':         (1288, 1292, None),
+    'batch_write':            (1284, 1288, 1292),
+    'hidden_skills':          (1292, 1296, 1288),
+    'effect_group':           (1284, 1288, 1292),
     'hero':                   (528, None, 524),
     'hero_attributes':        (552, 556, 548),
     'unit_stats':            (556, 560, 552),
@@ -23,6 +31,11 @@ _EXTRA_FAILURE_WORDS = {
     'talent_probe':           (796, 800, None),
 }
 _SELECTED_OPERATIONS = frozenset((
+    'instant_move',
+    'panel_read',
+    'inspect_fields',
+    'batch_write',
+    'hidden_skills','effect_group',
     'ability','ability_field','attack_speed','bulk','clone','clone_state','clone_bound',
     'direct_cast','effect','equipment','equipment_effect','extension','hero','hero_attributes',
     'item','item_ability','item_effect','item_field','item_safety','position','position_target',
@@ -30,7 +43,6 @@ _SELECTED_OPERATIONS = frozenset((
 ))
 
 def _record_failure_observation(kind, raw, report):
-    from war3_operations import protocol
     spec, module = protocol(kind)
     if module is None or len(raw) != module.WORK_SIZE:
         return
@@ -53,28 +65,27 @@ def record_status(kind,evidence,report):
     if evidence.get('work_result_hex') and (kind in _EXTRA_FAILURE_WORDS or kind in _SELECTED_OPERATIONS):
         _record_failure_observation(kind,bytes.fromhex(evidence['work_result_hex']),report)
     if kind in ('extension','legacy_equipment_probe') and evidence.get('work_result_hex'):
-        from war3_extension_protocol import status
+        from war3_protocols.extension import status
         value=status(bytes.fromhex(evidence['work_result_hex']))
         if value is not None:
             report['extension_status' if kind=='extension' else 'failure_observation']=value
     if kind=='gold_mine' and evidence.get('work_result_hex'):
-        from war3_gold_mine_protocol import status
+        from war3_protocols.gold_mine import status
         report['gold_mine_status']=status(bytes.fromhex(evidence['work_result_hex']))
     if kind=='item_effect' and evidence.get('work_result_hex'):
-        from war3_item_effect_protocol import status
+        from war3_protocols.item_effect import status
         report['item_effect_status']=status(bytes.fromhex(evidence['work_result_hex']))
-    if kind in ('ability','item','item_ability','direct_cast') and evidence.get('work_result_hex'):
-        from importlib import import_module
+    if kind in ('ability','item','item_ability','direct_cast','hidden_skills') and evidence.get('work_result_hex'):
         from war3_native_journal import decode_work as decode_journal,rawcode as code_text
-        protocol=import_module('war3_'+kind+'_protocol')
+        _, module = protocol(kind)
         observed=bytes.fromhex(evidence['work_result_hex'])
-        if len(observed)==protocol.WORK_SIZE:
-            try:report['native_call_journal']=decode_journal(observed[protocol.JOURNAL_OFFSET:])
+        if len(observed)==module.WORK_SIZE:
+            try:report['native_call_journal']=decode_journal(observed[module.JOURNAL_OFFSET:])
             except ValueError as exc:
                 report['native_journal_decode_error']=str(exc)
     if kind=='direct_cast' and evidence.get('work_result_hex'):
         raw=bytes.fromhex(evidence['work_result_hex'])
-        from war3_direct_cast_protocol import WORK_SIZE
+        from war3_protocols.direct_cast import WORK_SIZE
         if len(raw)==WORK_SIZE:
             action,rawcode=struct.unpack_from('<2I',raw,696)
             issued,error,completed=struct.unpack_from('<3I',raw,724)
@@ -97,7 +108,7 @@ def record_status(kind,evidence,report):
                 cooldown_after_bits=struct.unpack_from('<I',raw,744)[0],
                 order_after=struct.unpack_from('<I',raw,748)[0])
     if kind=='item_ability' and evidence.get('work_result_hex'):
-        from war3_item_ability_protocol import status
+        from war3_protocols.item_ability import status
         report['item_ability_status']=status(bytes.fromhex(evidence['work_result_hex']))
     if kind=='stat_details' and evidence.get('work_result_hex'):
         raw=bytes.fromhex(evidence['work_result_hex'])
@@ -138,7 +149,7 @@ def record_status(kind,evidence,report):
             report['game_speed_status']=status
     if kind=='ability' and evidence.get('work_result_hex'):
         raw=bytes.fromhex(evidence['work_result_hex'])
-        from war3_ability_protocol import WORK_SIZE as ABILITY_WORK_SIZE
+        from war3_protocols.ability import WORK_SIZE as ABILITY_WORK_SIZE
         if len(raw)==ABILITY_WORK_SIZE:
             changed,error,completed=struct.unpack_from('<3I',raw,532)
             target_unit=struct.unpack_from('<Q',raw,832)[0]
@@ -161,7 +172,7 @@ def record_status(kind,evidence,report):
             report['ability_field_status']=dict(changed=changed,error=error,completed=completed)
     if kind=='item' and evidence.get('work_result_hex'):
         raw=bytes.fromhex(evidence['work_result_hex'])
-        from war3_item_protocol import WORK_SIZE as ITEM_WORK_SIZE
+        from war3_protocols.item import WORK_SIZE as ITEM_WORK_SIZE
         if len(raw)==ITEM_WORK_SIZE:
             changed,error,completed,skipped=struct.unpack_from('<4I',raw,572)
             report['item_status']=dict(changed=changed,error=error,completed=completed,skipped=skipped,
@@ -191,13 +202,12 @@ def record_status(kind,evidence,report):
             changed,error,completed=struct.unpack_from('<3I',raw,552+12)
             report['item_field_status']=dict(changed=changed,error=error,completed=completed)
     if kind in ('clone','clone_bound','clone_state') and evidence.get('work_result_hex'):
-        from importlib import import_module
-        protocol=import_module('war3_'+kind+'_protocol')
+        _, module = protocol(kind)
         raw=bytes.fromhex(evidence['work_result_hex'])
-        if len(raw)==protocol.WORK_SIZE:
+        if len(raw)==module.WORK_SIZE:
             changed,error,completed=struct.unpack_from('<3I',raw,700)
             report['clone_status']=dict(changed=changed,error=error,completed=completed)
-            failure=protocol.failure_status(raw)
+            failure=module.failure_status(raw)
             if failure:report['clone_status'].update(failure)
     if kind=='unit_action' and evidence.get('work_result_hex'):
         raw=bytes.fromhex(evidence['work_result_hex'])

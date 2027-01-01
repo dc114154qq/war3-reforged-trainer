@@ -80,8 +80,14 @@ def _failure_scope():
 
 def search_equipment(query: str, entries=EQUIPMENT):
     terms = query.casefold().split()
-    return tuple(row for row in entries if all(term in (
-        row['code'] + ' ' + row['name'] + ' ' + row['description']).casefold() for term in terms))
+    if not terms:
+        return tuple(entries)
+    matches = []
+    for row in entries:
+        text = ' '.join((row['code'],row['name'],row['description'])).casefold()
+        if all(term in text for term in terms):
+            matches.append(row)
+    return tuple(matches)
 
 from war3_hero_skill_catalog import HEROES, SKILLS
 from war3_3_catalog_translations import (EQUIPMENT as EQUIPMENT_TEXT, HEROES as HERO_TEXT, SKILLS as SKILL_TEXT,
@@ -119,10 +125,16 @@ def hero_unit_code(hero: str) -> str:
 def search_skills(query: str, hero: str = '', entries=SKILLS):
     terms = query.casefold().split()
     unit = hero_unit_code(hero)
-    return tuple(row for row in entries if (not unit or row['unit_code'] == unit) and
-                 all(term in (row['hero'] + ' ' + row['unit_code'] + ' ' +
-                              row['name'] + ' ' + row['code'] + ' ' +
-                              row['description']).casefold() for term in terms))
+    matches = []
+    for row in entries:
+        if unit and row['unit_code'] != unit:
+            continue
+        if terms:
+            text = ' '.join((row['hero'],row['unit_code'],row['name'],row['code'],row['description'])).casefold()
+            if not all(term in text for term in terms):
+                continue
+        matches.append(row)
+    return tuple(matches)
 
 
 logger = logging.getLogger("War3DesktopBridge")
@@ -152,7 +164,7 @@ class DesktopBridgeApi:
         from war3_map_catalog_jobs import MapCatalogJobs
         self._map_catalog_jobs=MapCatalogJobs(self.app.start_operation_thread,
             lambda exc:self._failure(exc,'map_object_catalog'))
-        from war3_script_features import ScriptOptionStore
+        from war3_maps.script_features import ScriptOptionStore
         from war3_map_script_jobs import MapScriptJobs
         self._script_option_store = ScriptOptionStore()
         self._map_script_jobs = MapScriptJobs(self.app.start_operation_thread,
@@ -800,7 +812,7 @@ class DesktopBridgeApi:
         equip_tree: VirtualTree = self.port.value("extension_equipment_tree")
         talent_tree: VirtualTree = self.port.value("extension_talent_tree")
 
-        from war3_3_extension_catalog import OFFICIAL_BACKPACKS
+        from war3_adapter.extension_catalog import OFFICIAL_BACKPACKS
         backpack_options = [f"{hero_name} ({rawcode})" for rawcode, (hero_name, _) in OFFICIAL_BACKPACKS.items()]
         from war3_loadout_restore import plan_choices
         trainer=self.port.value('state').get('trainer')
@@ -1438,16 +1450,16 @@ class DesktopBridgeApi:
         return self._map_catalog_jobs.start(path)
 
     def get_map_script_options(self):
-        from war3_script_features import FEATURES
+        from war3_maps.script_features import FEATURES
         return dict(success=True, options=self._script_option_store.load().data(), features=FEATURES)
 
     def save_map_script_options(self, options: dict):
-        from war3_script_features import ScriptOptions
+        from war3_maps.script_features import ScriptOptions
         saved = self._script_option_store.save(ScriptOptions.parse(options))
         return dict(success=True, options=saved.data())
 
     def start_map_scripts(self, paths: list[str], output_folder: str='', options: dict | None=None, combined: bool=False):
-        from war3_script_features import ScriptOptions
+        from war3_maps.script_features import ScriptOptions
         config = self._script_option_store.load() if options is None else ScriptOptions.parse(options)
         self._script_option_store.save(config)
         return self._map_script_jobs.start(paths, output_folder, config.data(), combined)

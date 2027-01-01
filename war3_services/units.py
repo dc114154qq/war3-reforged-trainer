@@ -1,10 +1,20 @@
 """units operations; transport and lifecycle belong to GameSession."""
-from war3_selection_protocol import SIGNATURES
-from war3_hero_protocol import SIGNATURES as HERO_SIGNATURES, build_work, decode_work
+from war3_protocols.selection import SIGNATURES
+from war3_protocols.hero import SIGNATURES as HERO_SIGNATURES, build_work, decode_work
 
 class UnitsService:
+    def instant_move(self, viewport, *, preview=False):
+        from war3_protocols import instant_move
+        names = tuple(name for name, _ in instant_move.SIGNATURES)
+        return self._execute(
+            'instant_move', names,
+            lambda entries, tls: instant_move.build_work(entries, tls, viewport, preview=preview),
+            lambda payload, count: instant_move.decode_work(payload, count, preview=preview),
+            dict(viewport=viewport, preview=preview),
+        )
+
     def production_template(self, *, action, epoch, **params):
-        from war3_production_template_protocol import SIGNATURES, build_work, decode_work
+        from war3_protocols.production_template import SIGNATURES, build_work, decode_work
 
         def build(entries, tls):
             session = self.session
@@ -19,7 +29,7 @@ class UnitsService:
                              dict(action=action, epoch=epoch, code=params.get('code')))
 
     def unit_field_hero_int(self,fields,action=0,target_unit=0,rawcode=0):
-        from war3_unit_field_hero_int_protocol import SIGNATURES as INT_SIGNATURES,enabled_for,build_work,decode_work,details
+        from war3_protocols.unit_field_hero_int import SIGNATURES as INT_SIGNATURES,enabled_for,build_work,decode_work,details
         if not enabled_for(self.session.profile):
             raise ValueError('此智力兼容路径仅适用于精确匹配的 3.0.1.24342')
         fields=tuple(fields)
@@ -36,7 +46,7 @@ class UnitsService:
             dict(fields=fields,action=action,target_unit=target_unit,rawcode=rawcode,compatibility='3.0.1.24342'))
 
     def unit_fields(self,fields,action=0,target_unit=0,rawcode=0,*,range_ref=None):
-        from war3_unit_field_protocol import (field_signatures, build_work, decode_work,
+        from war3_protocols.unit_field import (field_signatures, build_work, decode_work,
                                               handler_indices, has_range_adjuster, SECONDARY_RANGE)
         fields=tuple(fields)
         FIELD_SIGNATURES=field_signatures(fields)
@@ -45,7 +55,7 @@ class UnitsService:
         def builder(entries, tls):
             binding = None
             if range_ref is not None:
-                from war3_game_session import UnitRef
+                from war3_adapter.session import UnitRef
                 if (type(range_ref) is not UnitRef or range_ref.rawcode != rawcode
                         or not action or len(fields) != 1 or fields[0][:3] != SECONDARY_RANGE):
                     raise ValueError('武器范围目标已变化，请重新读取')
@@ -64,9 +74,9 @@ class UnitsService:
             dict(fields=fields,action=action,target_unit=target_unit,rawcode=rawcode))
 
     def clone_state(self, *, expected_sources, **options):
-        from war3_clone_state_protocol import SIGNATURES as STATE_SIGNATURES, build_work, decode_work
-        from war3_clone_protocol import SIGNATURES as CLONE_SIGNATURES, CLONE_KEEP, CLONE_COPY_ABILITIES, CLONE_COPY_ITEMS, CLONE_PRESERVE_OWNER, CLONE_USE_SPAWN, CLONE_ALLOW_PARTIAL_ABILITIES
-        from war3_clone_bound_protocol import validate_expected_sources
+        from war3_protocols.clone_state import SIGNATURES as STATE_SIGNATURES, build_work, decode_work
+        from war3_protocols.clone import SIGNATURES as CLONE_SIGNATURES, CLONE_KEEP, CLONE_COPY_ABILITIES, CLONE_COPY_ITEMS, CLONE_PRESERVE_OWNER, CLONE_USE_SPAWN, CLONE_ALLOW_PARTIAL_ABILITIES
+        from war3_protocols.clone_bound import validate_expected_sources
         validate_expected_sources(expected_sources)
         flags=CLONE_COPY_ABILITIES|CLONE_COPY_ITEMS
         if options.get('keep'):flags|=CLONE_KEEP
@@ -97,7 +107,7 @@ class UnitsService:
 
 
     def hero_attributes(self, target=None):
-        from war3_hero_attributes_protocol import (
+        from war3_protocols.hero_attributes import (
             SIGNATURES as ATTRIBUTE_SIGNATURES,
             build_work as build,
             decode_work as decode,
@@ -120,7 +130,7 @@ class UnitsService:
 
     def attack_speed(self, unit_object, attack, full_handle,
                      rawcode, target_aps=0.0, weapon=0):
-        from war3_attack_speed_protocol import (
+        from war3_protocols.attack_speed import (
             SIGNATURES as ATTACK_SPEED_SIGNATURES,
             build_work as build,
             decode_work as decode,
@@ -148,7 +158,77 @@ class UnitsService:
 
     def bind_unit_refs(self, refs, strict_selection=True):
         """Resolve exact external identities into the Native handle namespace."""
-        from war3_game_session import FullHandle, ObjectAddress, UnitRef
+        return self._bound_read(refs, strict_selection)
+
+    def supports_panel_read(self):
+        return self._supports_bound_operation('panel_read')
+
+    def supports_pause_toggle(self):
+        from war3_engine_transport import bridge_metadata
+        from war3_protocols.unit_action import TOGGLE_ABI
+        pe, exports, _ = bridge_metadata(self.image.read_bytes())
+        marker = exports.get(b'unit_pause_toggle_abi')
+        return marker is not None and pe.get_data(marker, len(TOGGLE_ABI)) == TOGGLE_ABI
+
+    def _supports_bound_operation(self, kind):
+        from war3_adapter.capabilities import CapabilitySet
+        from war3_engine_transport import bridge_metadata
+        from war3_operations import protocol
+        if not CapabilitySet(self.session.profile).check(kind).available:
+            return False
+        spec, module = protocol(kind)
+        pe, exports, _ = bridge_metadata(self.image.read_bytes())
+        marker = exports.get(spec.marker)
+        return (marker is not None and spec.query in exports
+                and pe.get_data(marker, len(module.ABI)) == module.ABI)
+
+    def write_bound_fields(self, refs, expected, edits):
+        from war3_protocols import batch_write
+        from war3_protocols.unit_field import has_range_adjuster
+        refs = batch_write.unit_bindings.validate_refs(refs)
+        def builder(entries, tls):
+            with self.memory_factory(self.pid) as memory:
+                registry, _, _ = self.session.prepare(memory)
+                self.session.require_write()
+                profile = self.session.profile
+                adjusted = 'attack2_range' in dict(edits) and has_range_adjuster(profile)
+                attacks = []
+                for ref in refs:
+                    self.session.resolve(memory, registry, ref)
+                    attack = 0
+                    if adjusted:
+                        attack = memory.read_u64(ref.address.value + profile.bridge_layout['unit_attack'])
+                        if not attack:
+                            raise RuntimeError('武器范围目标已变化，请重新读取')
+                    attacks.append(attack)
+                return batch_write.build_work(entries, tls, base=registry.base,
+                    unit_resolver=registry.base + profile.section('addresses')['unit_resolver'],
+                    refs=refs, expected=expected, attacks=attacks, edits=edits)
+        return self._execute('batch_write', batch_write.names_for(edits), builder,
+            lambda data, count: batch_write.decode_work(data, count, refs=refs, expected=expected, edits=edits),
+            dict(expected_count=len(refs), edits=edits))
+
+    def panel_read(self, refs, groups, *, strict_selection, panel=True):
+        return self._bound_read(refs, strict_selection, groups=groups, panel=panel)
+
+    def inspect_fields(self, refs, mode, **options):
+        from war3_protocols import inspect_fields as protocol
+        refs = protocol.unit_bindings.validate_refs(refs)
+        params = dict(refs=refs, mode=mode, **options)
+        names = tuple(n for n,_ in SIGNATURES + protocol.MODULES[mode].SIGNATURES)
+        def build(entries, tls):
+            with self.memory_factory(self.pid) as memory:
+                registry, _, _ = self.session.prepare(memory)
+                for ref in refs:
+                    self.session.resolve(memory, registry, ref)
+                return protocol.build_work(entries, tls, base=registry.base,
+                    resolver=registry.base+self.session.profile.section('addresses')['unit_resolver'], **params)
+        return self._execute('inspect_fields', names, build,
+            lambda data,count: protocol.decode_work(data,count,**params),
+            dict(mode=mode, expected_count=len(refs)))
+
+    def _bound_read(self, refs, strict_selection, *, groups=None, panel=False):
+        from war3_adapter.session import FullHandle, ObjectAddress, UnitRef
         if type(strict_selection) is not bool:
             raise TypeError('Unit binding selection mode must be boolean')
         if type(refs) is not tuple or not 1 <= len(refs) <= 24:
@@ -161,7 +241,18 @@ class UnitsService:
             raise ValueError('Unit binding contains duplicate object identities')
         if any((ref.session, ref.epoch) != (refs[0].session, refs[0].epoch) for ref in refs):
             raise ValueError('Unit binding sources belong to different sessions or epochs')
-        from war3_unit_bindings_protocol import build_work as build, decode_work as decode
+        if groups is None:
+            from war3_protocols.unit_bindings import build_work as build, decode_work as decode
+            kind = 'unit_bindings'
+            names = tuple(name for name, _ in SIGNATURES)
+            build_options = {}
+            decode_options = dict(expected_sources=refs)
+        else:
+            from war3_protocols.panel_read import build_work as build, decode_work as decode, names_for
+            kind = 'panel_read'
+            names = names_for(groups, panel)
+            build_options = dict(groups=groups, panel=panel)
+            decode_options = dict(refs=refs, strict_selection=strict_selection, **build_options)
 
         def builder(entries, tls):
             with self.memory_factory(self.pid) as memory:
@@ -173,17 +264,17 @@ class UnitsService:
                     raise ValueError('Unit binding resolver has not been adapted')
                 return build(entries, tls, base=registry.base,
                              unit_resolver=registry.base + resolver_rva,
-                             refs=refs, strict_selection=strict_selection)
+                             refs=refs, strict_selection=strict_selection, **build_options)
 
         def decoder(payload,count):
-            bindings=decode(payload,count,expected_sources=refs)
+            bindings=decode(payload,count,**decode_options)
             with self.memory_factory(self.pid) as memory:
                 registry,_,_=self.session.prepare(memory)
                 for ref in refs:self.session.resolve(memory,registry,ref)
             return bindings
 
         return self._execute(
-            'unit_bindings', tuple(name for name, _ in SIGNATURES), builder,
+            kind, names, builder,
             decoder,
             dict(strict_selection=strict_selection, expected_count=len(refs),
                  sources=tuple(dict(full_handle=ref.handle.value,
@@ -196,7 +287,7 @@ class UnitsService:
                     copy_abilities=True, copy_items=True,
                     spawn=False, spawn_x_bits=0, spawn_y_bits=0,
                     expected_sources=None, allow_partial_abilities=False):
-        from war3_clone_protocol import (
+        from war3_protocols.clone import (
             SIGNATURES as CLONE_SIGNATURES,
             CLONE_COPY_ABILITIES, CLONE_COPY_ITEMS, CLONE_KEEP,
             CLONE_PRESERVE_OWNER, CLONE_USE_SPAWN, CLONE_ALLOW_PARTIAL_ABILITIES,
@@ -222,7 +313,7 @@ class UnitsService:
                                            spawn_y_bits=spawn_y_bits),
                 decode, request,
             )
-        from war3_clone_bound_protocol import (
+        from war3_protocols.clone_bound import (
             build_work as build_bound, decode_work as decode_bound,
             validate_expected_sources,
         )
@@ -259,12 +350,10 @@ class UnitsService:
 
     def unit_action_batch(self, action, *, value=0, x_bits=0, y_bits=0,
                           scale_x_bits=0, scale_y_bits=0, scale_z_bits=0):
-        from war3_unit_action_protocol import (
-            ACTION_SIGNATURES, build_work as build, decode_work as decode,
-        )
+        from war3_protocols.unit_action import required_names, build_work as build, decode_work as decode
         if not isinstance(action, int) or isinstance(action, bool):
             raise ValueError('Invalid current-engine unit action')
-        names = tuple(n for n, _ in SIGNATURES + ACTION_SIGNATURES)
+        names = tuple(n for n, _ in SIGNATURES) + required_names(action)
         return self._execute(
             'unit_action', names,
             lambda entries, tls: build(
@@ -280,7 +369,7 @@ class UnitsService:
 
 
     def unit_stats(self, action=0, value=0, target_unit=0):
-        from war3_unit_stats_protocol import (
+        from war3_protocols.unit_stats import (
             SIGNATURES as UNIT_STATS_SIGNATURES,
             build_work as build,
             decode_work as decode,
@@ -295,7 +384,7 @@ class UnitsService:
 
 
     def position_batch(self, x_bits, y_bits):
-        from war3_position_protocol import SIGNATURES as POSITION_SIGNATURES, build_work as build, decode_work as decode
+        from war3_protocols.position import SIGNATURES as POSITION_SIGNATURES, build_work as build, decode_work as decode
         if (isinstance(x_bits, bool) or not isinstance(x_bits, int)
                 or isinstance(y_bits, bool) or not isinstance(y_bits, int)):
             raise ValueError('Position bits must be integers')
@@ -309,7 +398,7 @@ class UnitsService:
 
 
     def position_target_batch(self, target_unit, x_bits, y_bits):
-        from war3_position_target_protocol import (
+        from war3_protocols.position_target import (
             SIGNATURES as POSITION_SIGNATURES,
             build_work as build,
             decode_work as decode,
@@ -329,7 +418,7 @@ class UnitsService:
 
 
     def spawn_batch(self, rawcode, x_bits=0, y_bits=0, facing_bits=0):
-        from war3_spawn_protocol import SIGNATURES as SPAWN_SIGNATURES, build_work as build, decode_work as decode
+        from war3_protocols.spawn import SIGNATURES as SPAWN_SIGNATURES, build_work as build, decode_work as decode
         values = (rawcode, x_bits, y_bits, facing_bits)
         if any(isinstance(value, bool) or not isinstance(value, int) for value in values):
             raise ValueError('Spawn arguments must be integers')

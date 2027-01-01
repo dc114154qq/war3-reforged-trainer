@@ -22,7 +22,7 @@ class ItemsFacade:
             raise ValueError("创建物品测试上限必须在 0 到 100000 之间")
         if uses_indexed_backend(self):
             from war3_casc_catalog_24268 import ITEM_RAWCODES
-            from war3_item_catalog_protocol import ACTION_CREATE_LIST
+            from war3_protocols.item_catalog import ACTION_CREATE_LIST
             rawcodes = tuple(int.from_bytes(rawcode.encode("ascii"), "big") for rawcode in ITEM_RAWCODES)
             if item_limit:
                 rawcodes = rawcodes[:item_limit]
@@ -87,7 +87,7 @@ class ItemsFacade:
         if not handles:
             return 0
         if uses_indexed_backend(self):
-            from war3_item_catalog_protocol import ACTION_REMOVE
+            from war3_protocols.item_catalog import ACTION_REMOVE
             removed = 0
             for start in range(0, len(handles), 100000):
                 result = self._engine_instance_24268().item_catalog(
@@ -281,7 +281,7 @@ class ItemsFacade:
     def _current_engine_item_field_descriptor_24268(
         self, spec: ItemFieldSpec, target: bool | int | float = 0,
     ) -> tuple[int, int, int, int]:
-        from war3_item_field_protocol import descriptor
+        from war3_protocols.item_field import descriptor
         return descriptor(
             spec.field_id,
             spec.value_kind,
@@ -689,7 +689,7 @@ class ItemsFacade:
         if not item.item_address:
             raise RuntimeError(f"物品槽{item.slot}缺少 item 对象地址，不能调用物品数量 native handler")
         handlers = self._discover_native_handlers(pm, ("SetItemCharges",))
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         notify_handler = current_profile().adapter.legacy._item_charge_notifier(self, pm, handlers)
         self._run_native_helper_ops(
             candidate.unit_address,
@@ -739,7 +739,7 @@ class ItemsFacade:
                 "UnitRemoveItem",
             ),
         )
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         (item_in_slot_internal, create_item_internal,
          add_exact_slot_internal, remove_item_internal) = (
             current_profile().adapter.legacy._inventory_native_internals(self, pm, handlers))

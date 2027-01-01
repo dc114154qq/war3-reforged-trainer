@@ -1980,7 +1980,7 @@ _EN_TRANSLATIONS.update({
 def _talent_tree_names(language: str = "en") -> dict[str, str]:
     """Labels of the official talent trees and backpacks in English or French, from the game's own hero names."""
     from war3_3_catalog_translations import TALENT_TREES
-    from war3_3_extension_catalog import OFFICIAL_BACKPACKS, TALENT_CONTROLLERS
+    from war3_adapter.extension_catalog import OFFICIAL_BACKPACKS, TALENT_CONTROLLERS
 
     english = TALENT_TREES[language]
     names = {name: english[code] for code, (name, _tiers) in TALENT_CONTROLLERS.items() if code in english}

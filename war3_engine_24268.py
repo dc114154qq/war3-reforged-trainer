@@ -1,16 +1,16 @@
 """Current-build hero batches, with no historical helper or analysis-script dependency."""
 import json,os,sys,threading,time,struct
 from pathlib import Path
-from war3_object_registry import ObjectRegistry24268
-from war3_thread_context import GameThreadContext24268
-from war3_native_table import NativeTable24268
-from war3_native_preflight import inspect_entries
-from war3_selection_protocol import SIGNATURES
-from war3_hero_protocol import SIGNATURES as HERO_SIGNATURES, build_work,decode_work
+from war3_adapter.runtime.object_registry import ObjectRegistry24268
+from war3_adapter.runtime.thread_context import GameThreadContext24268
+from war3_adapter.runtime.native_table import NativeTable24268
+from war3_adapter.runtime.native_preflight import inspect_entries
+from war3_protocols.selection import SIGNATURES
+from war3_protocols.hero import SIGNATURES as HERO_SIGNATURES, build_work,decode_work
 from war3_engine_transport import dispatch
-from war3_game_session import GameSession, session_scope
-from war3_game_profile import profile_scope
-from war3_capabilities import CapabilitySet
+from war3_adapter.session import GameSession, session_scope
+from war3_adapter.profile import profile_scope
+from war3_adapter.capabilities import CapabilitySet
 
 
 _CURRENT_BRIDGE_FILENAMES = (
@@ -20,7 +20,7 @@ _CURRENT_BRIDGE_FILENAMES = (
 
 def classify_direct_cast_failure(kind, evidence, raw_result):
     """Classify a finished direct-cast callback without hiding unsafe states."""
-    from war3_direct_cast_protocol import WORK_SIZE
+    from war3_protocols.direct_cast import WORK_SIZE
     if kind != 'direct_cast' or len(raw_result) != WORK_SIZE:
         return None
     direct_error = struct.unpack_from('<I', raw_result, 728)[0]
@@ -118,6 +118,14 @@ class Engine24268(UnitsService, AbilitiesService, ItemsService, ExtensionsServic
         self._native_context_cache = None
         self.quarantined = bool(self.session.retained)
 
+    def supports_instant_move(self):
+        from war3_engine_transport import bridge_metadata
+        from war3_protocols.instant_move import ABI
+        pe, exports, _ = bridge_metadata(self.image.read_bytes())
+        marker = exports.get(b'instant_move_abi')
+        return (marker is not None and b'BridgeInstantMoveQuery' in exports
+                and pe.get_data(marker, len(ABI)) == ABI)
+
     def close(self):
         if self._owns_session:return self.session.close()
         return {'closed':True,'retained':bool(self.session.retained),'uncertain':self.session.uncertain}
@@ -148,14 +156,14 @@ class Engine24268(UnitsService, AbilitiesService, ItemsService, ExtensionsServic
                     raise RuntimeError('Game session closed')
                 if not self.image.is_file():raise RuntimeError('Missing current 24268 bridge module: '+str(self.image))
                 with self.memory_factory(self.pid) as memory:
-                    self.session.prepare(memory)
+                    prepared = self.session.prepare(memory)
                 if read_query:self.session.require_native_query()
                 else:self.session.require_write()
                 if getattr(self.session,'native_registry_error',None):
                     raise RuntimeError('Native execution unavailable: '+self.session.native_registry_error)
                 with session_scope(self.session):
                     CapabilitySet(self.session.profile).require(kind,request=request)
-                    return self._execute_prepared(kind,names,builder,decoder,request)
+                    return self._execute_prepared(kind,names,builder,decoder,request,prepared)
             except EngineExecutionError:raise
             except Exception as exc:
                 report={'pid':self.pid,'operation':kind,'request':request,'required_native_names':names,
@@ -166,7 +174,7 @@ class Engine24268(UnitsService, AbilitiesService, ItemsService, ExtensionsServic
             finally:
                 record_engine_execution(self, self.last_report)
 
-    def _execute_prepared(self,kind,names,builder,decoder,request):
+    def _execute_prepared(self,kind,names,builder,decoder,request,prepared):
         with self.lock:
             from war3_operations import is_read_query
             start=time.perf_counter();report={
@@ -182,24 +190,16 @@ class Engine24268(UnitsService, AbilitiesService, ItemsService, ExtensionsServic
                 report['integrity'] = require_matching_integrity(self.pid)
                 if not self.image.is_file():raise RuntimeError('Missing current 24268 bridge module: '+str(self.image))
                 with self.memory_factory(self.pid) as memory:
+                    # Reuse the frame sampled by this request. The session lock
+                    # remains held and the independent pre-dispatch check below
+                    # still verifies the current mode, TLS and native table.
+                    registry, context, mode = prepared
+                    context5 = self.session.verify_native_context(memory, mode)
                     cache=self.session.cache.get('natives')
-                    cache_hit=False
-                    if cache is not None:
-                        try:
-                            context=cache['context']
-                            registry=cache['registry']
-                            mode=context.read_mode(memory)
-                            context5=memory.read_u64(mode.tls+self.session.profile.section('context')['native_slot'])
-                            if (mode.value != cache['mode'].value or mode.tls != cache['mode'].tls
-                                    or context5 != cache['context5']):
-                                cache=None
-                            else:
-                                cache_hit=True
-                        except Exception:
-                            cache=None
-                    if cache is None:
-                        registry,context,mode=self.session.prepare(memory)
-                        context5=memory.read_u64(mode.tls+self.session.profile.section('context')['native_slot'])
+                    cache_hit = (cache is not None and context is cache['context']
+                                 and registry is cache['registry'] and context5 == cache['context5']
+                                 and mode.value == cache['mode'].value and mode.tls == cache['mode'].tls)
+                    if not cache_hit:
                         native_table=NativeTable24268(memory,context5)
                         cache={
                             'context': context,
@@ -232,7 +232,7 @@ class Engine24268(UnitsService, AbilitiesService, ItemsService, ExtensionsServic
                         raise RuntimeError('Missing native registrations: '+', '.join(missing))
                     entries={name: all_entries[name] for name in names}
                     if cache_hit:
-                        from war3_native_table import validate_cached_entries
+                        from war3_adapter.runtime.native_table import validate_cached_entries
                         validate_cached_entries(memory,entries)
                     report['preflight_cached']=cache_hit
                     if kind in ('effect', 'world_effect'):
@@ -240,7 +240,7 @@ class Engine24268(UnitsService, AbilitiesService, ItemsService, ExtensionsServic
                         # module base for its in-process object-table resolver.
                         self._effect_resolver = registry.base
                         if kind == 'effect':
-                            from war3_classic_selection import read_player_selection
+                            from war3_adapter.runtime.classic_selection import read_player_selection
                             player = registry.local_player_for_mode(memory, mode.value)
                             classic_selection = read_player_selection(memory, player)
                             self._effect_unit_map = tuple(
@@ -264,7 +264,7 @@ class Engine24268(UnitsService, AbilitiesService, ItemsService, ExtensionsServic
                         payload=builder(entries,mode.tls)
                     report['mappings']=({} if cache_hit else inspect_entries(memory,registry.base,entries,True))
                     fresh=context.read_mode(memory)
-                    if (fresh.tls!=mode.tls or fresh.value!=mode.value or memory.read_u64(fresh.tls+self.session.profile.section('context')['native_slot'])!=context5
+                    if (fresh.tls!=mode.tls or fresh.value!=mode.value or self.session.verify_native_context(memory, fresh)!=context5
                         or (not cache_hit and NativeTable24268(memory,context5).require(*names)!=entries)):
                         raise RuntimeError('Current native context changed; no hero batch dispatched')
                     report['preflight_ms']=(time.perf_counter()-start)*1000
@@ -319,30 +319,12 @@ class Engine24268(UnitsService, AbilitiesService, ItemsService, ExtensionsServic
                         # transport lifecycle is fully released.
                         raw_result=bytes.fromhex(evidence.get('work_result_hex',''))
                         business_status=classify_direct_cast_failure(kind,evidence,raw_result)
-                        if kind == 'equipment_effect':
-                            from war3_equipment_effect_protocol import failure_status
-                            business_status=failure_status(raw_result)
-                        elif kind == 'item_safety':
-                            from war3_item_safety_protocol import failure_status
-                            business_status=failure_status(raw_result)
-                        elif kind == 'stat_details':
-                            from war3_stat_details_protocol import failure_status
-                            business_status=failure_status(raw_result)
-                        elif kind == 'clone':
-                            from war3_clone_protocol import failure_status
-                            business_status=failure_status(raw_result)
-                        elif kind == 'clone_state':
-                            from war3_clone_state_protocol import failure_status
-                            business_status=failure_status(raw_result)
-                        elif kind == 'clone_bound':
-                            from war3_clone_bound_protocol import failure_status
-                            business_status=failure_status(raw_result)
-                        elif kind == 'extension':
-                            from war3_extension_protocol import failure_status
-                            business_status=failure_status(raw_result)
-                        elif kind == 'unit_bindings':
-                            from war3_unit_bindings_protocol import failure_status
-                            business_status=failure_status(raw_result)
+                        if business_status is None:
+                            from war3_operations import protocol
+                            _, decoder_module = protocol(kind)
+                            failure_status = getattr(decoder_module, 'failure_status', None)
+                            if failure_status is not None:
+                                business_status = failure_status(raw_result)
                         if business_status and business_status['session_continuable']:
                             report['business_status']=business_status
                             raise

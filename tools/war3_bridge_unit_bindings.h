@@ -10,6 +10,16 @@ typedef struct UnitBindingsWork {
 } UnitBindingsWork;
 _Static_assert(sizeof(UnitBindingsWork)==1280,"Unit binding ABI");
 __declspec(dllexport) const uint32_t unit_bindings_abi[3]={0x24268065u,216u,1280u};
+static int BindingStillMatches(const UnitBindingsWork *b, uint32_t i) {
+    const UnitBindingRef *r=&b->refs[i];
+    uint64_t native=b->native_handles[i];
+    if (!native || b->resolve_unit(native)!=r->object ||
+        b->selection.unit_type_id(native)!=r->rawcode) return 0;
+    uint64_t owner=BridgeEffectResolveObjectTable(b->base,r->full);
+    return owner && *(uint64_t *)(uintptr_t)(owner+bridge_profile.owner_data)==r->object &&
+        *(uint64_t *)(uintptr_t)(r->object+bridge_profile.object_handle)==r->full &&
+        *(uint32_t *)(uintptr_t)(r->object+bridge_profile.object_rawcode)==r->rawcode;
+}
 __declspec(dllexport) uint64_t BridgeUnitBindingsQuery(void){
     UnitBindingsWork *w=(UnitBindingsWork *)g_dispatch->work;
     if(!w || !w->base || !w->resolve_unit || !w->expected_count || w->expected_count>24 || w->strict_selection>1)return 0;

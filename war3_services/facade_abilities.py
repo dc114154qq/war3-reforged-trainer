@@ -54,7 +54,7 @@ class AbilitiesFacade:
         }.get(op_kind)
         if effect_kind is None:
             raise ValueError("Unsupported direct ability effect type")
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         if int(vtable_offset) != current_profile().adapter.effects.vtable_for(effect_kind):
             raise ValueError("Unsupported direct ability effect type")
         if uses_indexed_backend(self):
@@ -88,7 +88,7 @@ class AbilitiesFacade:
 
 
     def apply_direct_ability_to_selected_unit(self, rawcode: int | str) -> int:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return self._run_direct_selected_ability(
             rawcode,
             self.NATIVE_HELPER_OP_DIRECT_ABILITY_TARGET,
@@ -98,7 +98,7 @@ class AbilitiesFacade:
 
 
     def apply_direct_immediate_ability(self, rawcode: int | str) -> int:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return self._run_direct_selected_ability(
             rawcode,
             self.NATIVE_HELPER_OP_DIRECT_ABILITY_IMMEDIATE,
@@ -108,7 +108,7 @@ class AbilitiesFacade:
 
 
     def apply_direct_noarg_derived_ability(self, rawcode: int | str) -> int:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return self._run_direct_selected_ability(
             rawcode,
             self.NATIVE_HELPER_OP_DIRECT_ABILITY_NOARG_DERIVED,
@@ -118,7 +118,7 @@ class AbilitiesFacade:
 
 
     def _discover_jass_unit_resolver(self, pm: ProcessMemory) -> int:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return current_profile().adapter.legacy._discover_jass_unit_resolver(self, pm)
 
 
@@ -128,7 +128,7 @@ class AbilitiesFacade:
 
 
     def _apply_direct_roar_buff_to_selected_unit_locked(self, rawcode: int | str) -> int:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return self._run_direct_selected_ability_locked(
             rawcode, self.NATIVE_HELPER_OP_DIRECT_ABILITY_BUFF, current_profile().adapter.effects.vtable_for(5), 0,
         )
@@ -191,7 +191,7 @@ class AbilitiesFacade:
         x: float | None = None,
         y: float | None = None,
     ) -> int:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         if x is None or y is None:
             x, y = self.get_selected_unit_position()
         target_x = float(x)
@@ -397,18 +397,23 @@ class AbilitiesFacade:
 
 
     def apply_standard_debuffs_to_selected_unit(self) -> tuple[int, int]:
-        target_abilities = ("Acrs", "Aply", "Aslo", "Acri", "Afae", "ANso", "AEer", "ANdo")
-        return _run_standard_effects((
-            *((code,self.apply_direct_ability_to_selected_unit) for code in target_abilities),
-            ("ANht",self.apply_direct_roar_buff_to_selected_unit),
-        ))
+        from war3_protocols.effect_group import DEBUFFS
+        from war3_services.standard_effects import standard_actions
+        actions = standard_actions(self, DEBUFFS)
+        if getattr(self,'_game_session',None) is not None:
+            # The 3.0 direct buff constructor is unavailable. Retain the eight
+            # completed debuffs and report the unsupported ninth separately.
+            result = _run_standard_effects(actions)
+            return StandardEffectsResult(result[0]+1, result[1], result.failures + (
+                ('ANht','当前引擎批处理暂未开放需要 buff 构造器的直接效果'),))
+        return _run_standard_effects((*actions,("ANht",self.apply_direct_roar_buff_to_selected_unit)))
 
 
     def apply_standard_buffs_to_selected_unit(self) -> tuple[int, int]:
-        target_abilities = ("Aams", "Ainf", "Ablo", "Auhf", "Afzy", "Alsh", "Arej", "Aivs", "ACfa")
+        from war3_protocols.effect_group import BUFFS
+        from war3_services.standard_effects import standard_actions
         return _run_standard_effects((
-            *((code,self.apply_direct_ability_to_selected_unit) for code in target_abilities),
-            ("Aroa",self.apply_direct_immediate_ability),("Absk",self.apply_direct_immediate_ability),
+            *standard_actions(self, BUFFS),
             ("Ahwd",self.apply_direct_point_ability),
             ("AEtq",lambda code:self._run_selected_ability_effect(code,"immediate",hold_seconds=12.0)),
             ("ANms",lambda code:self.enable_selected_toggle_ability(code,852589)),
@@ -473,7 +478,7 @@ class AbilitiesFacade:
 
     def take_selected_unit_control(self) -> int:
         if uses_indexed_backend(self):
-            from war3_unit_action_protocol import ACTION_TAKE_CONTROL
+            from war3_protocols.unit_action import ACTION_TAKE_CONTROL
             result = self._unit_action_result_24268(ACTION_TAKE_CONTROL)
             return int(result["count"])
         candidate, unit_handle = self._direct_selected_context()
@@ -731,7 +736,7 @@ class AbilitiesFacade:
 
     def heal_local_player_units(self) -> int:
         if uses_indexed_backend(self):
-            from war3_bulk_protocol import BULK_HEAL_LOCAL
+            from war3_protocols.bulk import BULK_HEAL_LOCAL
             return int(self.bulk_batch_24268(BULK_HEAL_LOCAL)["changed"])
         handlers = self._elephant_handlers(
                 None,
@@ -778,7 +783,7 @@ class AbilitiesFacade:
 
     def reset_local_player_unit_cooldowns(self) -> int:
         if uses_indexed_backend(self):
-            from war3_bulk_protocol import BULK_RESET_LOCAL_COOLDOWNS
+            from war3_protocols.bulk import BULK_RESET_LOCAL_COOLDOWNS
             return int(self.bulk_batch_24268(BULK_RESET_LOCAL_COOLDOWNS)["changed"])
         handlers = self._elephant_handlers(
                 None,
@@ -824,7 +829,7 @@ class AbilitiesFacade:
     def complete_local_player_structures(self) -> int:
         if not uses_indexed_backend(self):
             raise RuntimeError("持续快速建造当前仅适用于 Warcraft III 3.0")
-        from war3_bulk_protocol import BULK_COMPLETE_LOCAL_STRUCTURES
+        from war3_protocols.bulk import BULK_COMPLETE_LOCAL_STRUCTURES
         return int(self.bulk_batch_24268(BULK_COMPLETE_LOCAL_STRUCTURES)["changed"])
 
 
@@ -1078,7 +1083,7 @@ class AbilitiesFacade:
         self, candidate: UnitCandidate, rawcode: int,
         handlers: dict[str, NativeHandler] | None = None,
     ) -> tuple[AbilityInstance, int, int]:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         _al = current_profile().section("layouts")
         native = self._native_snapshot_for_candidate(candidate)
         if native is None:
@@ -1214,7 +1219,7 @@ class AbilitiesFacade:
         spec: AbilityFieldSpec,
         target: bool | int | float = 0,
     ) -> tuple[int, int, int, int]:
-        from war3_ability_field_protocol import descriptor
+        from war3_protocols.ability_field import descriptor
         return descriptor(
             spec.field_id,
             spec.value_kind,
@@ -1235,7 +1240,7 @@ class AbilitiesFacade:
         if not ability_rawcode or not 1 <= level_number <= 1000:
             raise ValueError("请提供有效技能 ID，字段等级必须在 1 到 1000 之间")
         if unit_identity is None:
-            candidate, _unit_handle = self._direct_selected_context()
+            candidate, _unit_handle = getattr(self, '_first_read_context', self._direct_selected_context)()
         else:
             handle, owner, unit = (int(value) for value in unit_identity)
             candidate = self._candidate_from_display_identity(
@@ -1251,9 +1256,19 @@ class AbilitiesFacade:
         ability_handle = 0
         ability_jass_handle = 0
         current_level: int | None = None
+        grouped = None
+        if 32 < len(supported) <= 128 and getattr(self, '_game_session', None) is not None:
+            from war3_protocols.inspect_fields import SKILL
+            engine = self._engine_instance_24268()
+            if getattr(engine, '_supports_bound_operation', lambda _: False)('inspect_fields') is True:
+                refs = self._capture_unit_refs_24268((candidate,))
+                groups = tuple(tuple(self._current_engine_ability_field_descriptor_24268(spec)
+                                     for spec in supported[i:i+32]) for i in range(0,len(supported),32))
+                grouped = engine.inspect_fields(refs,SKILL,rawcode=ability_rawcode,level=level_number,groups=groups)
+                ability_jass_handle = grouped['bindings'][0][0].value
         for start in range(0, len(supported), 32):
             batch = tuple(supported[start:start + 32])
-            result = self.ability_field_batch_24268(
+            result = grouped['results'][start//32] if grouped is not None else self.ability_field_batch_24268(
                 ability_rawcode,
                 level_number,
                 0,
@@ -2058,7 +2073,7 @@ class AbilitiesFacade:
 
     def set_peace_mode(self, enabled: bool) -> int:
         if uses_indexed_backend(self):
-            from war3_bulk_protocol import BULK_PEACE_MODE
+            from war3_protocols.bulk import BULK_PEACE_MODE
             return int(self.bulk_batch_24268(BULK_PEACE_MODE, int(bool(enabled)))["changed"])
         handlers = self._elephant_handlers(None, ("Player", "SetPlayerAlliance"))
         return int(self._run_native_helper_ops(
@@ -2075,7 +2090,7 @@ class AbilitiesFacade:
 
     def kill_selected_owner_units(self) -> int:
         if uses_indexed_backend(self):
-            from war3_bulk_protocol import BULK_KILL_SELECTED_OWNER
+            from war3_protocols.bulk import BULK_KILL_SELECTED_OWNER
             return int(self.bulk_batch_24268(BULK_KILL_SELECTED_OWNER)["changed"])
         candidate, unit_handle = self._direct_selected_context()
         handler = self._query_native_table_handlers(("KillUnit",))["KillUnit"].handler_address
@@ -2141,7 +2156,7 @@ class AbilitiesFacade:
         data_address: int,
         rawcode: int,
     ) -> AbilityInstance | None:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return current_profile().adapter.legacy._ability_instance_from_data_for_candidate(self, pm, candidate, data_address, rawcode)
 
 
@@ -2152,7 +2167,7 @@ class AbilitiesFacade:
         data_address: int,
         rawcode: int,
     ) -> AbilityInstance | None:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         ability_layout = current_profile().section("layouts")["ability"]
         component_layout = current_profile().section("layouts")["component_list"]
         if not self._sane_heap_ptr(data_address):
@@ -2431,7 +2446,7 @@ class AbilitiesFacade:
         candidate: UnitCandidate,
         data_address: int,
     ) -> None:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         _al = current_profile().section("layouts")
         if not data_address:
             return
@@ -2470,7 +2485,7 @@ class AbilitiesFacade:
 
 
     def _discover_native_hero_int_internals(self, pm: ProcessMemory) -> tuple[int, int]:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return current_profile().adapter.legacy._discover_native_hero_int_internals(self, pm)
 
 
@@ -2521,7 +2536,7 @@ class AbilitiesFacade:
 
 
     def _discover_jass_unit_resolver_win10(self, pm: ProcessMemory) -> int:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return current_profile().adapter.legacy._discover_jass_unit_resolver_win10(self, pm)
 
 
@@ -2735,7 +2750,7 @@ class AbilitiesFacade:
         field: UnitMemoryField,
         value: int | float | str,
     ) -> UnitMemoryField:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         _al = current_profile().section("layouts")
         native = self._native_snapshot_for_candidate(candidate)
         if native is not None:

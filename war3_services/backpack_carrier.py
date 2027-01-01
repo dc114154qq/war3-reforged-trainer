@@ -1,6 +1,6 @@
 """Bind and inspect the actual official backpack item before repairing its host."""
 from copy import deepcopy
-from war3_game_session import GameSession,FullHandle,NativeHandle,UnitRef,ObjectAddress
+from war3_adapter.session import GameSession,FullHandle,NativeHandle,UnitRef,ObjectAddress
 
 def _preserve(previous,current):
     for area in ('bag','equipment'):
@@ -60,7 +60,7 @@ def inspect_backpack_carrier(host,target,classic,controller,snapshot,trace):
                 mirror=memory.read_u32(item.address.value+registry.layout['item_rawcode_mirror'])))
     names=('AIni','AEqu',int(controller).to_bytes(4,'big').decode('ascii'),'ASde')
     codes=[int.from_bytes(name.encode('ascii'),'big') for name in names]
-    from war3_3_extension_catalog import TALENT_CONTROLLERS
+    from war3_adapter.extension_catalog import TALENT_CONTROLLERS
     query_codes=tuple(dict.fromkeys(codes+[int.from_bytes(b'ASpc','big')]+
         [int.from_bytes(name.encode('ascii'),'big') for name in TALENT_CONTROLLERS]))
     checked=engine.extension(query_codes,target_unit=target)
@@ -87,7 +87,7 @@ def inspect_backpack_carrier(host,target,classic,controller,snapshot,trace):
     except Exception as exc:
         report=dict(getattr(exc,'report',{}) or {})
         status=report.get('item_ability_status') or {}
-        from war3_item_ability_protocol import ERROR_REASONS
+        from war3_protocols.item_ability import ERROR_REASONS
         reason=ERROR_REASONS.get(status.get('error'),'本次物品能力读回未完成')
         trace.record('backpack_item_inspection_failed',item_full=item.handle.value,
             unit_full=unit.handle.value,status=status,reason=reason,

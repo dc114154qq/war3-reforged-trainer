@@ -189,6 +189,10 @@ def extract(game, destination, locales, cache, *, progress=None):
     if manifest.get('build') != build:
         manifest = {'build': build, 'locales': {}}
     tables = {p: k for p, k in root.items() if p.lower().startswith('war3.w3mod:units/') and p.lower().endswith('.slk')}
+    # Shared SLK content is identical across locale exports in this build.
+    # Cache by content key within this job only and cap retained bytes.
+    shared = {}
+    remaining = 32 * 1024 * 1024
     for locale in locales:
         prefix = f'war3.w3mod:_locales/{locale.lower()}.w3mod:'
         strings = {p: k for p, k in root.items() if p.lower().startswith(prefix)
@@ -202,12 +206,19 @@ def extract(game, destination, locales, cache, *, progress=None):
         for path, ckey in sorted({**tables, **strings}.items()):
             if progress:
                 progress(file=locale + '/' + path.rsplit('/', 1)[-1])
-            data = storage.read_ckey(ckey)
+            if ckey in shared:
+                data, checksum = shared[ckey]
+            else:
+                data = storage.read_ckey(ckey)
+                checksum = hashlib.sha256(data).hexdigest()
+                if path in tables and len(data) <= remaining:
+                    shared[ckey] = data, checksum
+                    remaining -= len(data)
             name = path.rsplit(':', 1)[1].rsplit('/', 1)[-1]
             if Path(name).name != name or ':' in name:
                 raise ValueError('Invalid table name')
             (folder / name).write_bytes(data)
-            files[name] = {'path': path, 'sha256': hashlib.sha256(data).hexdigest(),
+            files[name] = {'path': path, 'sha256': checksum,
                            'source': 'local' if storage.is_local(storage.encoding[ckey]) else 'cdn'}
         index.write_text(json.dumps(manifest, indent=1) + '\n', encoding='utf-8')
         print(f'{locale}: {len(files)} files from build {build}')

@@ -9,7 +9,7 @@ import struct
 import time
 import traceback
 
-from war3_game_session import GameSession, NativeHandle, ObjectAddress, SessionIdentity, UnitRef, selection_read_scope, session_scope
+from war3_adapter.session import GameSession, NativeHandle, ObjectAddress, SessionIdentity, UnitRef, selection_read_scope, session_scope
 from war3_error_messages import describe_error
 from war3_services.unit_fields import WEAPON_FIELDS
 from war3_services.operation_trace import BackpackTrace
@@ -18,6 +18,11 @@ _FIELD_TARGET = ContextVar("batch_field_target", default=None)
 _FIELD_KEYS = ContextVar("batch_field_keys", default=None)
 _FIELD_BINDINGS = ContextVar("batch_field_bindings", default=None)
 _FAST_WEAPON_KEYS = {key for key in WEAPON_FIELDS if key.endswith(('_range', '_type'))}
+_LOCAL_FIELDS = frozenset({
+    'hp_max', 'hp_current', 'hp_regen', 'mp_max', 'mp_current', 'mp_regen',
+    'move_speed', 'base_strength', 'base_agility', 'skill_points',
+    'attack1_base1', 'attack1_base2', 'attack1_dice', 'attack1_multiplier', 'attack1_interval',
+})
 
 
 def active_field_target():
@@ -129,11 +134,32 @@ class BatchTrace(BackpackTrace):
     source_inputs = ("batch_edit.py", "facade_fields.py", "facade_selection.py")
 
 
+def read_panel_fields(host, memory, candidate):
+    """Share one read between the panel and its warm-up. Never reuse it for a write."""
+    session = getattr(host, '_game_session', None)
+    if isinstance(session, GameSession) and active_field_target() is None:
+        from war3_services.panel_read import supported
+        if supported(host._engine_instance_24268()):
+            with selection_read_scope(host, session):
+                registry, _, _ = session.prepare(memory)
+                ref = session.bind_unit(memory, registry, ObjectAddress(candidate.unit_address))
+                if (ref.handle.value, ref.rawcode) != (candidate.handle, candidate.unit_type_id) or (
+                        registry.resolve_unit(memory, candidate.unit_address)[1] != candidate.owner_address):
+                    raise RuntimeError('批量单位身份已变化，请重新读取')
+                reader = _BatchFieldReader(host, session, memory, registry, (candidate,), (ref,), None)
+                if reader.prefetch(strict=False):
+                    fields = reader.fields(candidate)
+                    reader._check(ref)
+                    host._unit_field_warnings = reader._unit_field_warnings
+                    return fields
+    return host._unit_fields_from_candidate(memory, candidate)
+
+
 class _BatchFieldReader:
-    """Reuse the field reader with native queries local to one batch read.
+    """Reuse the field reader with native queries local to one panel or batch read.
 
     The host is never patched. Only this reader sees the grouped results;
-    regular reads and every write keep their existing dispatch paths.
+    every write keeps its own freshly verified dispatch path.
     """
     def __init__(self, host, session, memory, registry, candidates, refs, trace):
         self.host, self.session, self.memory = host, session, memory
@@ -147,6 +173,31 @@ class _BatchFieldReader:
         self.weapon_rows = None
         self.weapon_error = None
         self.native_field_rows = {}
+        self.details = None
+
+    def prefetch(self, *, strict):
+        from war3_protocols.unit_field import SKIN_ID
+        from war3_services.panel_read import try_read
+        from war3_services.unit_fields import SECOND_ENABLED, SECOND_COOLDOWN, decode_weapon_fields
+        groups = (((SKIN_ID, 1, 0, 0),), (SECOND_ENABLED, SECOND_COOLDOWN), tuple(WEAPON_FIELDS.values()))
+        started = time.perf_counter()
+        result = try_read(self.host._engine_instance_24268(), self.refs, groups,
+                          strict_selection=strict, panel=True)
+        if result is None:
+            return False
+        for ref in self.refs:
+            self._check(ref)
+        self.bindings = {ref: native.value for native, ref in result['bindings']}
+        self.stats = result['stats']
+        self.details = result['details']
+        self.native_field_rows = dict(zip(groups, result['fields'], strict=True))
+        self.weapon_rows = {unit: decode_weapon_fields(row, tuple(WEAPON_FIELDS), partial=True)
+                            for unit, row in self.native_field_rows[groups[-1]].items()}
+        if self.trace is not None:
+            self.trace.record('native_bindings', count=len(self.refs), bindings=result['bindings'],
+                              elapsed_ms=(time.perf_counter() - started) * 1000)
+            self.trace.record('native_stats', count=len(self.stats), rows=tuple(self.stats.values()))
+        return True
 
     def __getattr__(self, name):
         return getattr(self.host, name)
@@ -221,6 +272,9 @@ class _BatchFieldReader:
 
     def stat_details_24268(self, candidate=None):
         from war3_services.facade_extensions import ExtensionsFacade
+        if self.details is not None:
+            _, native = self._stat_target_24268(candidate)
+            return ExtensionsFacade.decode_stat_details(self.details[native])
         return ExtensionsFacade.stat_details_24268(self, candidate)
 
     def _grouped_unit_row(self, descriptors, native):
@@ -267,7 +321,7 @@ class _BatchWeaponWriter:
         self.prepared=False
 
     def write(self, unit, field, target):
-        from war3_unit_field_protocol import value_bits
+        from war3_protocols.unit_field import value_bits
         from war3_services.unit_fields import write_range_verified,write_attack_type_verified,attack_type_value
         type_field=field.key in ('attack1_type','attack2_type')
         if type_field:bits=attack_type_value(target)
@@ -353,6 +407,8 @@ class BatchEditService:
                          elapsed_ms=(time.perf_counter() - started) * 1000,
                          source="shared_selected_candidates")
             reader = _BatchFieldReader(self.host, session, memory, registry, candidates, refs, trace)
+            if isinstance(session, GameSession):
+                reader.prefetch(strict=True)
             units = []
             for ref, candidate in zip(refs, candidates):
                 started = time.perf_counter()
@@ -416,6 +472,13 @@ class BatchEditService:
                 self.host._classic_object_registry = registry
                 return registry
 
+            if isinstance(session, GameSession):
+                from war3_services.grouped_write import apply_group
+                grouped = apply_group(self.host, units, targets, memory, ensure_session, trace)
+                if grouped is not None:
+                    return grouped
+            local_only = isinstance(session, GameSession) and targets.keys() <= _LOCAL_FIELDS
+
             for index, (unit, key, target) in enumerate(pairs):
                 context = dict(pair=index + 1, ref=unit.ref, owner=unit.owner,
                                key=key, target=target)
@@ -451,7 +514,12 @@ class BatchEditService:
                     # addresses. The setter resolves its own current fields.
                     # Inventory/skill replacement invalidates this capability
                     # view before the next field is considered.
-                    fields = capabilities.get(unit.identity)
+                    # For simple scalar edits the public setter already rebuilds
+                    # this field from the live owner and verifies writability.
+                    # The previous panel supplies the input type, never an address.
+                    scalar = (local_only and original is not None and original.writable
+                              and not original.native_write and original.value_type in ('i32','u32','f32'))
+                    fields = (original,) if scalar else capabilities.get(unit.identity)
                     if fields is None:
                         with field_target(unit.ref, targets, bindings):
                             _panel, _candidate, fields = self.host.read_unit_fields_by_identity(*unit.identity)
@@ -467,8 +535,9 @@ class BatchEditService:
                             struct.pack({"i32": "<i", "u32": "<I", "rawcode": "<I",
                                          "u64": "<Q", "ptr": "<Q"}[value_type], expected)
                         trace.record("field_validated", **context, field=field, expected=expected)
-                        registry = ensure_session()
-                        session.resolve(memory, registry, unit.ref)
+                        if not scalar:
+                            registry = ensure_session()
+                            session.resolve(memory, registry, unit.ref)
                         trace.checkpoint()
                         started = time.perf_counter()
                         with field_target(unit.ref, (key,), bindings):

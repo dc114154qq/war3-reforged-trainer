@@ -73,7 +73,7 @@ def scan_code_directory(path, prefix="-load", *, cancel=None, progress=None, max
             if cancel is not None and cancel.is_set():
                 complete = False; stopped = True; break
             file = Path(directory) / name
-            if file.is_symlink() or file.suffix.lower() not in TEXT_EXTENSIONS:
+            if file.suffix.lower() not in TEXT_EXTENSIONS or file.is_symlink():
                 continue
             if files >= max_files or total >= max_bytes:
                 complete = False; stopped = True; break
@@ -101,7 +101,7 @@ def scan_code_directory(path, prefix="-load", *, cancel=None, progress=None, max
 def read_live_codes(host, prefix="-load", *, cancel=None, progress=None):
     """Use the existing selected game/session, never enumerate a guessed target."""
     from war3_external_backend import ExternalMemoryBackend
-    from war3_game_session import session_scope
+    from war3_adapter.session import session_scope
 
     validate_prefix(prefix)
     session = host._game_session

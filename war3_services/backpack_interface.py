@@ -70,7 +70,7 @@ def ensure_backpack_interface(host,target_unit,controller,item_rawcode,snapshot,
             _failure('补齐组件后，背包容量读回发生变化；已停止后续操作，请保留诊断日志。',diagnostic,engine)
 
     current,levels=read('components_before')
-    from war3_3_extension_catalog import TALENT_CONTROLLERS
+    from war3_adapter.extension_catalog import TALENT_CONTROLLERS
     conflicts=[name for name in TALENT_CONTROLLERS
                if _code(name)!=int(controller) and int(snapshot.get('abilities',{}).get(_code(name),0))>0]
     event('backpack_component_plan',target_unit=target,item_rawcode=item_rawcode,

@@ -66,9 +66,9 @@ def run(output_path):
         report["archive_fields_modules"] = bool(ArchiveFieldsTab)
         report["archive_parser_verified"] = True
         from war3_extension_definition_ui import ExtensionDefinitionPanel
-        from war3_mpq import library, DLL_SHA256
+        from war3_maps.mpq import library, DLL_SHA256
         from war3_services.extension_definitions import definition_pack, PACK_SHA256
-        from war3_object_tables import parse_slk, merge_slk
+        from war3_maps.object_tables import parse_slk, merge_slk
         manifest, files = definition_pack()
         merged, _added = merge_slk(files['baseline/Custom_V1/AbilityData.slk'],files['additions/AbilityData.slk'])
         if not {'AIni','AEqu','ASpc','AThg'} <= set(parse_slk(merged).rows):

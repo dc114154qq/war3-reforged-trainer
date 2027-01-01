@@ -20,7 +20,7 @@ class SelectionFacade:
 
 
     def _iter_owner_property_list(self, pm: ProcessMemory, owner: int) -> Iterable[int]:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return current_profile().adapter.legacy._iter_owner_property_list(self, pm, owner)
 
 
@@ -33,12 +33,12 @@ class SelectionFacade:
 
 
     def _owner_properties(self, pm: ProcessMemory, owner: int) -> dict[int, int]:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return current_profile().adapter.legacy._owner_properties(self, pm, owner)
 
 
     def _unit_object_from_owner(self, pm: ProcessMemory, owner: int, handle: int) -> int:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return current_profile().adapter.legacy._unit_object_from_owner(self, pm, owner, handle)
 
 
@@ -61,7 +61,7 @@ class SelectionFacade:
         selection_source: str = "",
         selection_slot_address: int = 0,
     ) -> UnitCandidate | None:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return current_profile().adapter.legacy._candidate_from_owner(self, pm, owner, score, note, handle, selection_source, selection_slot_address)
 
 
@@ -70,7 +70,7 @@ class SelectionFacade:
         pm: ProcessMemory,
         tag_addresses: Iterable[int],
     ) -> dict[int, int]:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return current_profile().adapter.legacy._unit_owner_index_from_tag_addresses(self, pm, tag_addresses)
 
 
@@ -90,12 +90,12 @@ class SelectionFacade:
 
 
     def _owner_for_handle(self, pm: ProcessMemory, handle: int) -> int | None:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return current_profile().adapter.legacy._owner_for_handle(self, pm, handle)
 
 
     def _owner_for_unit_pointer(self, pm: ProcessMemory, unit: int, handle: int) -> int | None:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return current_profile().adapter.legacy._owner_for_unit_pointer(self, pm, unit, handle)
 
 
@@ -105,7 +105,7 @@ class SelectionFacade:
         unit: int,
         handle: int,
     ) -> int | None:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return current_profile().adapter.legacy._owner_for_unit_pointer_win10(self, pm, unit, handle)
 
 
@@ -130,7 +130,7 @@ class SelectionFacade:
 
 
     def _score_selected_handle_address(self, pm: ProcessMemory, address: int, handle: int, owner: int) -> int:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return current_profile().adapter.legacy._score_selected_handle_address(self, pm, address, handle, owner)
 
 
@@ -498,7 +498,7 @@ class SelectionFacade:
         pm: ProcessMemory,
         list_base: int,
     ) -> list[tuple[int, int]]:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return current_profile().adapter.legacy._selection_manager_unit_slots(self, pm, list_base)
 
 
@@ -508,7 +508,7 @@ class SelectionFacade:
         resource_owner: int,
         resource_caches: Iterable[ResourceCache],
     ) -> None:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         _al = current_profile().section("layouts")
         if not self._sane_heap_ptr(resource_owner):
             return
@@ -537,7 +537,7 @@ class SelectionFacade:
 
 
     def _selection_player_pointer_candidates(self, pm: ProcessMemory, discover: bool = True) -> list[int]:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         _al = current_profile().section("layouts")
         candidates: list[int] = []
         seen: set[int] = set()
@@ -603,7 +603,7 @@ class SelectionFacade:
         discover: bool,
         scan_components: bool,
     ) -> list[int]:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         _al = current_profile().section("layouts")
         candidates: list[int] = []
         seen: set[int] = set()
@@ -746,7 +746,7 @@ class SelectionFacade:
         score: int,
         selection_slot_address: int,
     ) -> UnitCandidate | None:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         _al = current_profile().section("layouts")
         if not self._sane_heap_ptr(unit) or not pm.is_readable_range(unit + _al["unit"]["full_handle"], 8):
             return None
@@ -777,7 +777,7 @@ class SelectionFacade:
         pm: Win10ProcessMemory,
         player: int,
     ) -> UnitCandidate | None:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         _al = current_profile().section("layouts")
         manager_field = player + self._selection_manager_offset
         if not pm.is_readable_range(manager_field, 8):
@@ -871,7 +871,7 @@ class SelectionFacade:
         score: int,
         selection_slot_address: int,
     ) -> UnitCandidate | None:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         _al = current_profile().section("layouts")
         if not self._sane_heap_ptr(unit):
             return None
@@ -924,18 +924,18 @@ class SelectionFacade:
 
     @staticmethod
     def _selection_manager_offsets_from_code(code: bytes) -> list[int]:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return current_profile().adapter.legacy._selection_manager_offsets_from_code(code)
 
 
     @staticmethod
     def _selection_list_offsets_from_code(code: bytes) -> list[int]:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return current_profile().adapter.legacy._selection_list_offsets_from_code(code)
 
 
     def _discover_native_selection_layout(self, pm: ProcessMemory) -> tuple[int, int, int, dict[str, NativeHandler]]:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return current_profile().adapter.legacy._discover_native_selection_layout(self, pm)
 
 
@@ -1043,7 +1043,12 @@ class SelectionFacade:
 
     def prewarm_selected_unit_cache(self) -> UnitCandidate:
         candidate = self.locate_selected_unit_by_handle()
-        self._unit_fields_from_candidate(None, candidate)
+        if getattr(self, '_game_session', None) is not None:
+            from war3_services.batch_edit import read_panel_fields
+            with self._process_memory() as memory:
+                read_panel_fields(self, memory, candidate)
+        else:
+            self._unit_fields_from_candidate(None, candidate)
         return candidate
 
 
@@ -1144,7 +1149,7 @@ class SelectionFacade:
 
 
     def _read_selected_unit_type_id(self, pm: ProcessMemory, candidate: UnitCandidate) -> int:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return current_profile().adapter.legacy._read_selected_unit_type_id(self, pm, candidate)
 
 
@@ -1170,7 +1175,7 @@ class SelectionFacade:
         player_handle: int,
         unit_index: dict[int, tuple[int, int]] | None = None,
     ) -> UnitCandidate | None:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         _al = current_profile().section("layouts")
         note = f"jass_selected unit=0x{unit_value:x} handle_id=0x{handle_id:x} player=0x{player_handle:x}"
         if unit_index is None:
@@ -1241,7 +1246,7 @@ class SelectionFacade:
         player_handle: int,
         unit_index: dict[int, tuple[int, int]] | None = None,
     ) -> UnitCandidate | None:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         _al = current_profile().section("layouts")
         note = (
             f"win10_jass_selected unit=0x{unit_value:x} "
@@ -1708,7 +1713,7 @@ class SelectionFacade:
     ) -> UnitCandidate | None:
         self._last_selection_candidate_failure = {}
         try:
-            from war3_game_profile import current_profile
+            from war3_adapter.profile import current_profile
             layout = current_profile().section("registry")
             for address, expected, stage in (
                 (owner + layout["owner_handle"], handle, "owner_handle"),
@@ -1747,7 +1752,7 @@ class SelectionFacade:
         if not handle or not owner or not unit:
             return None
         if uses_indexed_backend(self):
-            from war3_object_registry import ObjectRegistry24268
+            from war3_adapter.runtime.object_registry import ObjectRegistry24268
             close_pm = pm is None
             memory = pm or self._process_memory()
             try:
@@ -2024,7 +2029,7 @@ class SelectionFacade:
         pm: ProcessMemory,
         owner: int,
     ) -> Iterable[tuple[str, int, int]]:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return current_profile().adapter.legacy._iter_owner_component_wrappers(self, pm, owner)
 
 
@@ -2033,7 +2038,7 @@ class SelectionFacade:
         pm: ProcessMemory,
         owner: int,
     ) -> Iterable[tuple[str, int, int]]:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return current_profile().adapter.legacy._iter_indexed_owner_component_wrappers(self, pm, owner)
 
 
@@ -2042,12 +2047,12 @@ class SelectionFacade:
         pm: ProcessMemory,
         owner: int,
     ) -> dict[str, tuple[int, int]]:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return current_profile().adapter.legacy._components_from_unit_object(self, pm, owner)
 
 
     def _unit_component_layout_matches_process(self, pm: ProcessMemory) -> bool:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return current_profile().adapter.legacy._unit_component_layout_matches_process(self, pm)
 
 
@@ -2056,5 +2061,5 @@ class SelectionFacade:
         pm: ProcessMemory,
         owner: int,
     ) -> tuple[int, int, int] | None:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return current_profile().adapter.legacy._owner_component_identity(self, pm, owner)

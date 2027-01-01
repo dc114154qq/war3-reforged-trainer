@@ -243,7 +243,7 @@ def export_archive_result(path, result):
 
 def read_current_heroes(host):
     from war3_external_backend import ExternalMemoryBackend
-    from war3_game_session import session_scope
+    from war3_adapter.session import session_scope
 
     session = host._game_session
     engine = host._engine_instance_24268()

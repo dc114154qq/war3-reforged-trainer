@@ -4,13 +4,13 @@ from dataclasses import dataclass, asdict
 from functools import lru_cache
 from pathlib import Path
 import hashlib, json, os, re, shutil, sys, tempfile, time, traceback, uuid, zipfile
-from war3_mpq import Archive, MpqError, STORAGE_FLAGS, canonical_name, unknown_member_name, normalize_classic_header
-from war3_jass_validation import check_function_order
+from war3_maps.mpq import Archive, MpqError, STORAGE_FLAGS, canonical_name, unknown_member_name, normalize_classic_header
+from war3_maps.jass_validation import check_function_order
 from war3_services.legacy_equipment import (
     BACKPACK_ONLY, WITH_LEGACY_EQUIPMENT, Scope, item_scope, plan_legacy_equipment,
     slot_table, validate_mode,
 )
-from war3_object_tables import (DefinitionError, parse_slk, parse_profile, merge_slk,
+from war3_maps.object_tables import (DefinitionError, parse_slk, parse_profile, merge_slk,
                                 merge_profile, map_data_mode, campaign_maps, object_ids, _value,
                                 validate_game_slk, make_extension_versions_compatible)
 

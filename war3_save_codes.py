@@ -80,17 +80,23 @@ def extract_text(text: str, source: str = "", prefix: str = "-load") -> tuple[Sa
                 found.setdefault(key, SaveCode(code, prefix + " " + code, source, line=line))
 
     # Extract native string arguments first: raw script quoting/escapes are not codes.
-    for match in _PRELOAD.finditer(text):
-        parse(_unescape_literal(match[1]), text.count("\n", 0, match.start()) + 1)
+    def located(pattern):
+        pos, line = 0, 1
+        for match in pattern.finditer(text):
+            line += text.count("\n", pos, match.start())
+            pos = match.start()
+            yield match, line
+
+    for match, line in located(_PRELOAD):
+        parse(_unescape_literal(match[1]), line)
     for line, value in enumerate(text.splitlines(), 1):
         parse(value, line)
-    for match in _TOOLTIP.finditer(text):
+    for match, line in located(_TOOLTIP):
         value = _COLOR.sub("", _unescape_literal(match[1])).strip()
-        parse(value, text.count("\n", 0, match.start()) + 1)
+        parse(value, line)
         # Some maps split encoded data across tooltip natives; do not guess concatenation.
-        if _valid_code(value) and len(value) >= 12 and not any(row.code == value for row in found.values()):
-            found.setdefault((value, "fragment"), SaveCode(value, "", source, "fragment",
-                text.count("\n", 0, match.start()) + 1))
+        if _valid_code(value) and len(value) >= 12 and (value, "command") not in found:
+            found.setdefault((value, "fragment"), SaveCode(value, "", source, "fragment", line))
     return tuple(found.values())
 
 

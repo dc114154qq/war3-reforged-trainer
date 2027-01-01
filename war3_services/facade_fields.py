@@ -82,7 +82,7 @@ class FieldsFacade:
         owner: int,
         components: dict[str, tuple[int, int]],
     ) -> dict[str, tuple[int, int]]:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return current_profile().adapter.legacy._validated_owner_components(self, pm, owner, components)
 
 
@@ -90,7 +90,7 @@ class FieldsFacade:
         self,
         pm: ProcessMemory,
     ) -> dict[int, dict[str, tuple[int, int]]]:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return current_profile().adapter.legacy._scan_component_index(self, pm)
 
 
@@ -98,7 +98,7 @@ class FieldsFacade:
         self,
         pm: ProcessMemory,
     ) -> dict[int, dict[str, tuple[int, int]]]:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return current_profile().adapter.legacy._scan_component_index_win10(self, pm)
 
 
@@ -176,16 +176,17 @@ class FieldsFacade:
         label_prefix: str, data: int, current_24268: bool = False,
         timing_24268: dict | None = None,
     ) -> None:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
+        from war3_services.batch_edit import active_field_keys
         return current_profile().adapter.attack.append_fields(
             self, pm, fields, key_prefix, label_prefix, data,
-            current_24268, timing_24268, UnitMemoryField,
+            current_24268, timing_24268, UnitMemoryField, requested=active_field_keys(),
         )
 
 
     @staticmethod
     def _attack_timing_24268_from_memory(pm: ProcessMemory, data: int) -> dict:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return current_profile().adapter.attack.timing(pm, data)
 
 
@@ -208,7 +209,7 @@ class FieldsFacade:
         self, pm: ProcessMemory, candidate: UnitCandidate, wrapper: int,
         component_rawcodes: set[int],
     ) -> AbilityInstance | None:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return current_profile().adapter.abilities.instance(
             self, pm, candidate, wrapper, component_rawcodes, AbilityInstance,
         )
@@ -221,7 +222,7 @@ class FieldsFacade:
         key: tuple[int, int, int, bool],
     ) -> list[AbilityInstance] | None:
         cached = self._ability_instances_cache.get(key)
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         component_layout = current_profile().section("layouts")["component_list"]
         ability_layout = current_profile().section("layouts")["ability"]
         if cached is None:
@@ -251,7 +252,7 @@ class FieldsFacade:
         candidate: UnitCandidate,
         component_rawcodes: set[int],
     ) -> tuple[list[AbilityInstance], set[int]]:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return current_profile().adapter.legacy._near_ability_instances_from_candidate(self, pm, candidate, component_rawcodes)
 
 
@@ -262,13 +263,13 @@ class FieldsFacade:
         required_rawcodes: set[int] | None = None,
         allow_global_scan: bool = False,
     ) -> list[AbilityInstance]:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         _al = current_profile().section("layouts")
         if not candidate.owner_address or not candidate.unit_address:
             return []
         if uses_indexed_backend(self):
-            from war3_unit_components import read_unit_component_nodes
-            from war3_object_registry import ObjectRegistry24268
+            from war3_adapter.runtime.unit_components import read_unit_component_nodes
+            from war3_adapter.runtime.object_registry import ObjectRegistry24268
             registry = self._classic_object_registry or ObjectRegistry24268.attach(pm)
             self._classic_object_registry = registry
             component_rawcodes = {tag >> 32 for tag in self.COMPONENT_NAMES}
@@ -363,7 +364,7 @@ class FieldsFacade:
     def _inventory_record_address(
         self, pm: ProcessMemory, candidate: UnitCandidate, inventory_data: int,
     ) -> int:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         adapter = current_profile().adapter.items
         return adapter.inventory_record(
             pm, candidate, inventory_data,
@@ -373,7 +374,7 @@ class FieldsFacade:
 
 
     def _item_object_from_handle(self, pm: ProcessMemory, owner: int, handle: int) -> int:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         adapter = current_profile().adapter.items
         return adapter.item_data_near_owner(
             pm, owner, handle, self._sane_heap_ptr, self._looks_like_rawcode, self._looks_like_vtable,
@@ -386,7 +387,7 @@ class FieldsFacade:
         handles: Iterable[int],
         owner: int = 0,
     ) -> dict[int, int]:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return current_profile().adapter.legacy._item_objects_from_handles(self, pm, handles, owner)
 
 
@@ -424,7 +425,7 @@ class FieldsFacade:
     def _parse_native_inventory_items(self, values: tuple[int, ...]) -> list[InventoryItem]:
         if len(values) != 49 or not 0 <= values[0] <= 6:
             raise RuntimeError("Invalid DLL inventory payload length or capacity")
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         item_layout = current_profile().adapter.items.layout
         items = []
         seen_handles, seen_full, seen_objects = set(), set(), set()
@@ -462,7 +463,7 @@ class FieldsFacade:
         native = self._native_snapshot_for_candidate(candidate)
         if native is not None:
             return self._native_inventory_items(candidate)
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         adapter = current_profile().adapter.items
         components = components if components is not None else self._selected_components(pm, candidate.owner_address)
         inventory = components.get("inventory")
@@ -546,7 +547,7 @@ class FieldsFacade:
         pm: ProcessMemory | None,
         candidate: UnitCandidate,
     ) -> list[UnitMemoryField]:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         from war3_services.batch_edit import active_field_keys
         requested = active_field_keys()
         needs = lambda *keys: requested is None or bool(requested.intersection(keys))
@@ -558,7 +559,7 @@ class FieldsFacade:
             with self._process_memory() as field_memory:
                 return self._unit_fields_from_candidate(field_memory, candidate)
         fields: list[UnitMemoryField] = []
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         adapter = current_profile().adapter
         if candidate.unit_type_id:
             from war3_services.unit_type import type_code_field
@@ -655,6 +656,12 @@ class FieldsFacade:
                 bridge_install_failed = isinstance(getattr(exc, "report", None), dict)
 
         process_memory = pm
+        if native is None and requested and requested <= {
+            'hp_current','hp_max','hp_regen','mp_current','mp_max','mp_regen',
+            'x','y','unit_model','unit_type_code',
+        }:
+            # Property-only edits need no combat, hero or inventory traversal.
+            return fields
         if native is None:
             components = self._selected_components(pm, candidate.owner_address)
         else:
@@ -1191,7 +1198,8 @@ class FieldsFacade:
             with self._process_memory() as memory:
                 panel = self._panel_from_candidate(memory, candidate)
                 summaries = self._selected_summaries_from_snapshot(memory, snapshot)
-                fields = self._unit_fields_from_candidate(memory, candidate)
+                from war3_services.batch_edit import read_panel_fields
+                fields = read_panel_fields(self, memory, candidate)
         self._last_selected_summaries = summaries
         return panel, candidate, fields
 
@@ -1411,7 +1419,8 @@ class FieldsFacade:
         if self._native_snapshot_for_candidate(candidate) is not None:
             return self._panel_from_candidate(None, candidate), candidate, self._unit_fields_from_candidate(None, candidate)
         with self._process_memory() as memory:
-            return self._panel_from_candidate(memory, candidate), candidate, self._unit_fields_from_candidate(memory, candidate)
+            from war3_services.batch_edit import read_panel_fields
+            return self._panel_from_candidate(memory, candidate), candidate, read_panel_fields(self, memory, candidate)
 
 
     def read_unit_fields_by_identity_win10(
@@ -1532,7 +1541,7 @@ class FieldsFacade:
         hero_data: int,
     ) -> tuple[list[int], dict[int, AbilityInstance], list[AbilityInstance]]:
         configs: list[int] = []
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         layout = current_profile().adapter.units.hero_layout
         config_offset = layout["skill_name_native"] if uses_indexed_backend(self) else layout["skill_name_legacy"]
         for index in range(self.HERO_SKILL_SLOT_COUNT):
@@ -1712,7 +1721,7 @@ class FieldsFacade:
         excluded_wrappers: set[int] | None = None,
         excluded_data: set[int] | None = None,
     ) -> AbilityInstance | None:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return current_profile().adapter.legacy._find_ability_runtime_template(self, pm, rawcode, excluded_wrappers=excluded_wrappers, excluded_data=excluded_data)
 
 
@@ -1764,7 +1773,7 @@ class FieldsFacade:
         new_rawcode: int,
     ) -> UnitMemoryField:
         """Replace one current-build hero skill through engine callbacks."""
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         _al = current_profile().section("layouts")
         try:
             selected = self._selected_candidates_snapshot(pm)
@@ -1867,7 +1876,7 @@ class FieldsFacade:
         field: UnitMemoryField,
         value: int | float | str,
     ) -> UnitMemoryField:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         _al = current_profile().section("layouts")
         index = self._skill_index_from_field_key(field.key)
         if index is None:
@@ -2444,7 +2453,7 @@ class FieldsFacade:
         field: UnitMemoryField,
         value: int | float | str,
     ) -> UnitMemoryField:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         _al = current_profile().section("layouts")
         try:
             target_aps = float(str(value).strip()) if isinstance(value, str) else float(value)
@@ -2650,6 +2659,16 @@ class FieldsFacade:
         if not specs:
             return []
         candidate = self.locate_selected_unit_by_handle()
+        # Elephant stat hotkeys address a single field. Keep all address and
+        # write checks in the normal setter without building a full panel.
+        if len(specs) == 1 and getattr(self, '_game_session', None) is not None:
+            from war3_services.batch_edit import active_field_target, field_target
+            key = specs[0].label
+            if active_field_target() is None and (key in ('hp_regen', 'mp_regen', 'attack1_true_speed')
+                                                  or key.startswith('stat3_')):
+                ref, = self._capture_unit_refs_24268((candidate,))
+                with field_target(ref, (key,), {}):
+                    return self._write_unit_fields_to_candidate(None, candidate, specs)
         return self._write_unit_fields_to_candidate(None, candidate, specs)
 
 
@@ -2674,6 +2693,14 @@ class FieldsFacade:
             raise RuntimeError("候选单位已经失效，请重新读取候选列表")
         if uses_indexed_backend(self):
             with self._process_memory(write=True) as memory:
+                from war3_services.batch_edit import active_field_keys, field_target, _LOCAL_FIELDS
+                if active_field_keys() is None and key in _LOCAL_FIELDS:
+                    # Direct edits and lock ticks still re-resolve the exact
+                    # object and component. Skip unrelated skills and inventory.
+                    with field_target(None, (key,)):
+                        return self._write_unit_fields_to_candidate(
+                            memory, candidate, [MemoryWriteSpec(key, 0, "", value)]
+                        )[0]
                 return self._write_unit_fields_to_candidate(
                     memory, candidate, [MemoryWriteSpec(key, 0, "", value)]
                 )[0]
@@ -2744,7 +2771,7 @@ class FieldsFacade:
 
         native = self._native_snapshot_for_candidate(candidate)
         if uses_indexed_backend(self) and native is None:
-            from war3_object_registry import ObjectRegistry24268
+            from war3_adapter.runtime.object_registry import ObjectRegistry24268
             from war3_basic_fields import write_basic_fields
             close_pm = pm is None
             memory = pm or self._process_memory(write=True)

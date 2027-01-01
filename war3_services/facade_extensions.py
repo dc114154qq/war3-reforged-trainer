@@ -62,9 +62,18 @@ class ExtensionsFacade:
             int(self._coerce_memory_value("rawcode", rawcode)) & 0xFFFFFFFF
             for rawcode in TALENT_CONTROLLERS
         )
-        snapshot = engine.extension(controller_codes, target_unit=target_unit) if target_unit else engine.extension(controller_codes)
         from war3_services.talent_definitions import enrich_snapshot, catalog
-        snapshot = enrich_snapshot(self, snapshot, engine)
+        from war3_protocols.inspect_fields import BAG
+        if (not override and
+                getattr(engine, '_supports_bound_operation', lambda _: False)('inspect_fields') is True):
+            candidates=tuple(c for c,_ in self._selected_candidates_snapshot(None))
+            refs=self._capture_unit_refs_24268(candidates)
+            group=engine.inspect_fields(refs,BAG,codes=controller_codes,target=target_unit)
+            snapshot=enrich_snapshot(self,group['results'][0],engine,
+                                     bound=(candidates,refs,group['bindings']))
+        else:
+            snapshot = engine.extension(controller_codes, target_unit=target_unit) if target_unit else engine.extension(controller_codes)
+            snapshot = enrich_snapshot(self, snapshot, engine)
         talent_metadata = {key: snapshot[key] for key in ('talent_definitions','talent_discovery_errors') if key in snapshot}
         abilities = dict(snapshot["abilities"])
         active_choices = []
@@ -95,8 +104,20 @@ class ExtensionsFacade:
 
 
     def stat_details_24268(self, candidate: UnitCandidate | None = None) -> dict:
+        if candidate is None and getattr(self, '_game_session', None) is not None:
+            engine = self._engine_instance_24268()
+            if getattr(engine, '_supports_bound_operation', lambda _: False)('inspect_fields') is True:
+                from war3_protocols.inspect_fields import STATS
+                source, _ = self._first_read_context()
+                refs = self._capture_unit_refs_24268((source,))
+                group = engine.inspect_fields(refs,STATS)
+                return ExtensionsFacade.decode_stat_details(group['results'][0])
         candidate, unit_handle = self._stat_target_24268(candidate)
         result = self._engine_instance_24268().stat_details(target_unit=unit_handle, target_full_handle=candidate.handle)
+        return ExtensionsFacade.decode_stat_details(result)
+
+    @staticmethod
+    def decode_stat_details(result):
         values = {
             spec.key: float(raw) * spec.scale + spec.baseline
             for spec, raw in zip(STAT_DETAIL_SPECS, result["after"])
@@ -464,7 +485,7 @@ class ExtensionsFacade:
     def _extension_inventory_equipment_records_24268(
         self, memory: ProcessMemory, candidate: UnitCandidate,
     ) -> dict[str, int]:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         codes = {name: int(self._coerce_memory_value("rawcode", name))
                  for name in ("AIni", "AEqu")}
         instances = self._ability_instances_from_candidate(
@@ -494,7 +515,7 @@ class ExtensionsFacade:
     def _equip_extension_bag_item_to_slot_24268(self, bag_slot: int, equipment_slot: int) -> dict:
         """Equip one owned bag instance into an explicitly selected loadout slot."""
         from war3_services.facade_extensions import _refresh_extension_equipment_effects
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         adapter = current_profile().adapter.equipment
         bag_slot = int(bag_slot)
         equipment_slot = int(equipment_slot)
@@ -605,8 +626,13 @@ class ExtensionsFacade:
                 item_full = adapter.record_handle(memory, records, source_slot)
                 if not item_full or item_full == 0xFFFFFFFFFFFFFFFF:
                     raise RuntimeError("原生来源槽缺少物品完整实例句柄")
-                from war3_object_registry import ObjectRegistry24268
-                registry = ObjectRegistry24268.attach(memory)
+                from war3_adapter.runtime.object_registry import ObjectRegistry24268
+                session = getattr(self,'_game_session',None)
+                if session is not None:
+                    registry, _, _ = session.prepare(memory)
+                    session.require_write()
+                else:
+                    registry = ObjectRegistry24268.attach(memory)
                 item_owner = registry.resolve_handle(memory, item_full)
                 item_object = adapter.item_object(
                     memory, item_owner, item_full, int(item["rawcode"]), self._sane_heap_ptr,
@@ -711,7 +737,7 @@ class ExtensionsFacade:
     def _unequip_non_equipment_slot_24268(self, before: dict, slot: int) -> dict:
         from war3_services.equipment_effects import classify_state, perform
         state = classify_state(self, before, slot, "equipment")
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         if state["flags"] & current_profile().adapter.items.layout["equipment_mask"] and (
             (state["item_class"]==7 and state["cached_type"] in range(1,9)) or
             (state["item_class"]==state["original_class"] and state["cached_type"]==0)):
@@ -1360,7 +1386,7 @@ class ExtensionsFacade:
         row = state["tiers"][tier]
         if choice not in row["choices"] or row.get("native_record_present") or state["remaining_points"] < 1:
             raise RuntimeError("原生天赋层不可选或点数不足")
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         order = current_profile().adapter.talents.selection_order(tier, row["choices"].index(choice))
         code = lambda text: int.from_bytes(text.encode("ascii"), "big")
         self._engine_instance_24268().talent_order(target_unit, code(controller), order, code(choice))

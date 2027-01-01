@@ -12,7 +12,7 @@ class ResourcesFacade:
         pm: ProcessMemory,
         tag_addresses: Iterable[int] | None = None,
     ) -> Iterable[ResourceProperty]:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return current_profile().adapter.legacy._iter_resource_properties(self, pm, tag_addresses)
 
 
@@ -416,6 +416,11 @@ class ResourcesFacade:
         del caches
         return self._native_resource_cache(None)
 
+    def read_resource_groups(self):
+        """Use one verified public operation for a UI refresh, including local identity."""
+        caches = self.list_resource_caches()
+        return caches, self.locate_local_player_resource_cache(caches) if caches else None
+
 
     def _locate_local_player_resource_cache_with_pm(
         self,
@@ -510,16 +515,20 @@ class ResourcesFacade:
 
     def _classic_local_resource_cache(self, pm: ProcessMemory) -> ResourceCache:
         """Resolve the local player's resource properties on the 3.0 path."""
-        from war3_object_registry import ObjectRegistry24268
-        from war3_thread_context import GameThreadContext24268
+        from war3_adapter.runtime.object_registry import ObjectRegistry24268
+        from war3_adapter.runtime.thread_context import GameThreadContext24268
         if self._classic_object_registry is None:
             self._classic_object_registry = ObjectRegistry24268.attach(pm)
         if self._classic_thread_context is None:
             self._classic_thread_context = GameThreadContext24268(
                 pm, self._classic_object_registry.base, self.hwnd, self.pid)
         mode = self._classic_thread_context.read_mode(pm)
-        player = self._classic_object_registry.local_player_for_mode(pm, mode.value)
-        direct = self._indexed_resource_cache_for_player(pm, player)
+        if isinstance(self._classic_object_registry, ObjectRegistry24268):
+            player, slot = self._classic_object_registry.local_player_and_index(pm, mode.value)
+            direct = self._indexed_resource_cache_for_player(pm, player, slot)
+        else:
+            player = self._classic_object_registry.local_player_for_mode(pm, mode.value)
+            direct = self._indexed_resource_cache_for_player(pm, player)
         self._classic_resource_cache = direct
         return direct
 
@@ -527,8 +536,8 @@ class ResourcesFacade:
     def _indexed_resource_cache_for_player(
         self, pm: ProcessMemory, player: int, player_id: int | None = None,
     ) -> ResourceCache:
-        from war3_player_resources import SOURCE, read_player_properties
-        from war3_game_profile import current_profile
+        from war3_adapter.runtime.player_resources import SOURCE, read_player_properties
+        from war3_adapter.profile import current_profile
         registry = self._classic_object_registry
         if player_id is None:
             player_id = registry.players(pm).index(player)
@@ -557,8 +566,8 @@ class ResourcesFacade:
 
 
     def _refresh_indexed_resource_cache(self, memory: ProcessMemory, cache: ResourceCache) -> ResourceCache:
-        from war3_player_resources import SOURCE
-        from war3_object_registry import ObjectRegistry24268
+        from war3_adapter.runtime.player_resources import SOURCE
+        from war3_adapter.runtime.object_registry import ObjectRegistry24268
         if cache.source != SOURCE or cache.process_id != self.pid or cache.player_handle is None:
             raise RuntimeError("Resource cache belongs to another backend or process; reload resources")
         registry = self._classic_object_registry or ObjectRegistry24268.attach(memory)
@@ -580,7 +589,7 @@ class ResourcesFacade:
     ) -> list[ResourceCache]:
         if uses_indexed_backend(self):
             with self._process_memory() as memory:
-                from war3_object_registry import ObjectRegistry24268
+                from war3_adapter.runtime.object_registry import ObjectRegistry24268
                 registry = self._classic_object_registry or ObjectRegistry24268.attach(memory)
                 self._classic_object_registry = registry
                 direct_caches = [self._indexed_resource_cache_for_player(memory, player, slot)

@@ -36,7 +36,8 @@ from war3_ability_fields import (
 )
 from war3_id_catalog import CATALOG_COUNTS, search_id_entries
 from war3_item_fields import ITEM_FIELD_BY_KEY, ITEM_FIELD_CATALOG, ItemFieldSpec
-from war3_3_extension_catalog import (
+from war3_adapter.models import MEM_PRIVATE
+from war3_adapter.extension_catalog import (
     EQUIPMENT_SLOT_NAMES,
     EQUIPMENT_SLOT_TYPES,
     EQUIPMENT_TYPE_NAMES,
@@ -71,7 +72,6 @@ TOKEN_INFORMATION_ELEVATION = 20
 TOKEN_INTEGRITY_LEVEL = 25
 
 MEM_COMMIT = 0x1000
-MEM_PRIVATE = 0x20000
 MEM_MAPPED = 0x40000
 MEM_IMAGE = 0x1000000
 PAGE_NOACCESS = 0x01
@@ -746,7 +746,7 @@ class NativeUnitFieldMemory:
     """One game-thread field response; missing bytes never trigger process reads."""
 
     def __init__(self, candidate: UnitCandidate, values: tuple[int, ...]):
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         current_profile().adapter.units.populate_field_snapshot(self, candidate, values)
 
     def read(self, address: int, size: int) -> bytes:
@@ -1168,7 +1168,7 @@ class ProcessMemory:
                 error = ctypes.get_last_error() if not self.handle else 0
         if not self.handle:
             raise ctypes.WinError(error)
-        from war3_game_session import verify_opened_process
+        from war3_adapter.session import verify_opened_process
         try:verify_opened_process(self)
         except Exception:
             kernel32.CloseHandle(self.handle);self.handle=None
@@ -1216,6 +1216,18 @@ class ProcessMemory:
             raise ValueError("read size must be non-negative")
         if size == 0:
             return b""
+        # Most property and identity reads fit in one page. No accumulator or
+        # second copy is needed when Windows returned the entire record.
+        if size <= 0x1000 - (int(address) & 0xfff):
+            buf = ctypes.create_string_buffer(size)
+            got = ctypes.c_size_t()
+            ok = kernel32.ReadProcessMemory(
+                self.handle, ctypes.c_void_p(int(address)), buf, size, ctypes.byref(got))
+            if not ok and not got.value:
+                raise ctypes.WinError(ctypes.get_last_error())
+            if got.value != size:
+                raise ctypes.WinError(ctypes.get_last_error() or ERROR_PARTIAL_COPY)
+            return buf.raw
         # 3.0 frequently places adjacent objects at a readable-region edge.
         # ReadProcessMemory may return ERROR_PARTIAL_COPY for a request that
         # crosses that edge even when every requested field is valid. Split at
@@ -1582,11 +1594,17 @@ def diagnostic_game_build(pid: int | None) -> dict:
     if not pid:
         return result
     try:
-        from war3_object_registry import _enumerate_process_modules
-        from war3_game_session import read_fingerprint
-        from war3_game_profile import ProfileCatalog
-        executable = process_executable_path(int(pid))
+        from war3_adapter.runtime.object_registry import _enumerate_process_modules
+        from war3_adapter.session import read_fingerprint, verified_diagnostic_profile
+        from war3_adapter.profile import ProfileCatalog
         with ProcessMemory(int(pid)) as memory:
+            profile = verified_diagnostic_profile(memory)
+            if profile is not None:
+                result.update(game_fingerprint=profile.fingerprint, game_build=profile.data['game_version'],
+                              adapter_id=profile.id, adapter_version=profile.data['adapter_version'],
+                              adapter_selection=profile.selection_report())
+                return result
+            executable = process_executable_path(int(pid))
             modules = [row for row in _enumerate_process_modules(memory)
                        if str(row[1]).casefold() == Path(executable).name.casefold()]
             if len(modules) != 1:
@@ -2533,8 +2551,7 @@ def __getattr__(name):
 
 from war3_trainer_session import bind_trainer, uses_indexed_backend
 from war3_services.facade_binding import bind_facades
-from war3_adapter_legacy import LegacyAdapterMethods
-from war3_adapter_state import ProfileMember, ProfileMembers
+from war3_adapter.state import ProfileMember, ProfileMembers
 from war3_services.facade_native import NativeFacade
 from war3_services.facade_extensions import ExtensionsFacade
 from war3_services.facade_units import UnitsFacade
@@ -2543,7 +2560,7 @@ from war3_services.facade_items import ItemsFacade
 from war3_services.facade_resources import ResourcesFacade
 from war3_services.facade_selection import SelectionFacade
 from war3_services.facade_fields import FieldsFacade
-bind_facades(globals(), (LegacyAdapterMethods, NativeFacade, ExtensionsFacade, UnitsFacade, AbilitiesFacade, ItemsFacade, ResourcesFacade, SelectionFacade, FieldsFacade,))
+bind_facades(globals(), (NativeFacade, ExtensionsFacade, UnitsFacade, AbilitiesFacade, ItemsFacade, ResourcesFacade, SelectionFacade, FieldsFacade,))
 
 @bind_trainer
 class War3Trainer(NativeFacade, ExtensionsFacade, UnitsFacade, AbilitiesFacade, ItemsFacade, ResourcesFacade, SelectionFacade, FieldsFacade):
@@ -3173,9 +3190,9 @@ class War3Trainer(NativeFacade, ExtensionsFacade, UnitsFacade, AbilitiesFacade, 
         self._classic_resource_cache: ResourceCache | None = None
         self._talent_icon_display = None
         self._talent_icon_display_error = ""
-        from war3_game_session import GameSession
+        from war3_adapter.session import GameSession
         from war3_trainer_session import invalidate_trainer, CACHE_DEFAULTS
-        from war3_adapter_state import attach_adapter_cache
+        from war3_adapter.state import attach_adapter_cache
         self._session_memory_factory = ProcessMemory
         self._game_session = GameSession(self.pid,self.hwnd)
         attach_adapter_cache(self, self._game_session, CACHE_DEFAULTS, preserve=True)
@@ -4250,7 +4267,7 @@ class War3Trainer(NativeFacade, ExtensionsFacade, UnitsFacade, AbilitiesFacade, 
         return jumps
 
     def _discover_native_ability_internals(self, pm: ProcessMemory) -> NativeAbilityInternals:
-        from war3_game_profile import current_profile
+        from war3_adapter.profile import current_profile
         return current_profile().adapter.legacy._discover_native_ability_internals(self, pm)
 
     @classmethod
@@ -4332,7 +4349,7 @@ class War3Trainer(NativeFacade, ExtensionsFacade, UnitsFacade, AbilitiesFacade, 
 
     def register_live_3_native_handlers(self, entries, *, timeout_ms: int = 10000) -> int:
         """Register verified 3.0 handlers without invoking the old bootstrap."""
-        from war3_native_table import LiveNativeEntry
+        from war3_adapter.runtime.native_table import LiveNativeEntry
         if not entries:
             raise ValueError("3.0 native registration set is empty")
         unknown = [name for name in entries if name not in self.PERSISTENT_NATIVE_NAMES]
@@ -4416,6 +4433,7 @@ class War3Trainer(NativeFacade, ExtensionsFacade, UnitsFacade, AbilitiesFacade, 
     def _classic_selection_candidates(
         self,
         pm: ProcessMemory,
+        *, first_only: bool = False,
     ) -> list[tuple[UnitCandidate, int]]:
         # The compatibility-shaped selection reader is still used by a few
         # legacy-facing entry points, but its registry, TLS context and list
@@ -4424,7 +4442,7 @@ class War3Trainer(NativeFacade, ExtensionsFacade, UnitsFacade, AbilitiesFacade, 
         # default profile (currently 3.0.0.24268) when called outside an
         # Engine24268 dispatch.  That rejects a valid 3.0.1.24332 image
         # before any unit identity is read.
-        from war3_game_profile import current_profile, profile_scope
+        from war3_adapter.profile import current_profile, profile_scope
 
         session = getattr(self, "_game_session", None)
         profile = session.profile if session is not None else current_profile()
@@ -4442,16 +4460,17 @@ class War3Trainer(NativeFacade, ExtensionsFacade, UnitsFacade, AbilitiesFacade, 
             self._classic_selection_layout = None
             self._last_classic_mode = None
         with profile_scope(profile):
-            return self._classic_selection_candidates_for_profile(pm)
+            return self._classic_selection_candidates_for_profile(pm, first_only=first_only)
 
     def _classic_selection_candidates_for_profile(
         self,
         pm: ProcessMemory,
+        *, first_only: bool = False,
     ) -> list[tuple[UnitCandidate, int]]:
         """Read the actual local player's canonical 3.0 selection and identities."""
-        from war3_classic_selection import read_player_selection, SelectionReadError
-        from war3_object_registry import ObjectRegistry24268
-        from war3_thread_context import GameThreadContext24268
+        from war3_adapter.runtime.classic_selection import read_player_selection, SelectionReadError
+        from war3_adapter.runtime.object_registry import ObjectRegistry24268
+        from war3_adapter.runtime.thread_context import GameThreadContext24268
 
         self._classic_selection_cache = ()
         self._classic_selection_layout = None
@@ -4474,13 +4493,17 @@ class War3Trainer(NativeFacade, ExtensionsFacade, UnitsFacade, AbilitiesFacade, 
         selected = []
         for unit in selection.units:
             handle, owner = self._classic_object_registry.resolve_unit(pm, unit)
+            # The skill and field editors inspect only the leading unit. Check
+            # the full selection, without building every other unit's panel.
+            if first_only and selected:
+                continue
             candidate = self._candidate_from_identity(
                 pm, handle, owner, unit,
                 f"3.0 classic selection player=0x{selection.player:x} count={len(selection.units)}",
                 1000, 0,
             )
             if candidate is None:
-                from war3_game_profile import current_profile
+                from war3_adapter.profile import current_profile
                 from war3_selection_diagnostics import inspect_candidate_failure
                 failure = RuntimeError("3.0 classic selection identity validation failed")
                 failure.report = {
@@ -4501,7 +4524,8 @@ class War3Trainer(NativeFacade, ExtensionsFacade, UnitsFacade, AbilitiesFacade, 
         # selection if the user has changed it while those reads were running.
         if read_player_selection(pm, selection.player) != selection:
             raise SelectionReadError("Selection changed during identity resolution")
-        self._classic_selection_cache = tuple(selected)
+        if not first_only:
+            self._classic_selection_cache = tuple(selected)
         return selected
 
     def _parse_persistent_native_snapshots(
@@ -5623,6 +5647,17 @@ class War3Trainer(NativeFacade, ExtensionsFacade, UnitsFacade, AbilitiesFacade, 
         else:
             process_snapshot()
         return len(results), len(errors), tuple(results), tuple(errors)
+
+    def _first_read_context(self) -> tuple[UnitCandidate, int]:
+        from war3_adapter.session import GameSession
+        if (not isinstance(getattr(self, '_game_session', None), GameSession)
+                or self._elephant_selection_override is not None):
+            return self._direct_selected_context()
+        with self._process_memory() as memory:
+            selected = self._classic_selection_candidates(memory, first_only=True)
+        if not selected:
+            raise RuntimeError("游戏当前没有可操作的选中单位")
+        return selected[0]
 
     def _direct_selected_context(self) -> tuple[UnitCandidate, int]:
         if self._elephant_selection_override is not None:

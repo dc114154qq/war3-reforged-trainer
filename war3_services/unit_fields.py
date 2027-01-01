@@ -1,8 +1,8 @@
 """Identity-bound native unit fields and the shared weapon-range route."""
 from dataclasses import replace
 import math
-from war3_game_session import selection_read_scope, session_scope
-from war3_unit_field_protocol import SECONDARY_COOLDOWN, decoded_value, value_bits, has_range_adjuster
+from war3_adapter.session import selection_read_scope, session_scope
+from war3_protocols.unit_field import SECONDARY_COOLDOWN, decoded_value, value_bits, has_range_adjuster
 from war3_unit_fields import UNIT_FIELDS
 
 KINDS={'boolean':0,'integer':1,'real':2}
@@ -250,9 +250,13 @@ def catalogue():
     return rows
 
 
+def field_descriptors(batch):
+    return tuple((int.from_bytes(row['code'].encode(), 'big'), KINDS[row['kind']], row['weapon'], 0)
+                 for row in batch)
+
+
 def read_field_batch(engine, native, rawcode, batch):
-    descriptors = tuple((int.from_bytes(row['code'].encode(), 'big'), KINDS[row['kind']], row['weapon'], 0)
-                        for row in batch)
+    descriptors = field_descriptors(batch)
     try:
         result = engine.unit_fields(descriptors, target_unit=native, rawcode=rawcode)
     except Exception as exc:
@@ -277,18 +281,26 @@ class UnitFieldsService:
     def read(self, only_codes=None):
         engine=self.host._engine_instance_24268();session=engine.session
         with selection_read_scope(self.host, session):
-            candidate,_=self.host._direct_selected_context()
+            candidate,_=getattr(self.host, '_first_read_context', self.host._direct_selected_context)()
             refs=self.host._capture_unit_refs_24268((candidate,))
-            native,ref=engine.bind_unit_refs(refs,strict_selection=False)[0]
             rows=catalogue()
-            from war3_unit_field_hero_int_protocol import enabled_for,FIELD_IDS
+            from war3_protocols.unit_field_hero_int import enabled_for,FIELD_IDS
             int_compat=enabled_for(session.profile)
             requested = [r for r in rows if only_codes is None or r['code'] in only_codes]
             intelligence=[r for r in requested if int_compat and int.from_bytes(r['code'].encode(),'big') in FIELD_IDS]
             supported=[r for r in requested if r['kind'] in KINDS and r not in intelligence]
-            for start in range(0,len(supported),32):
-                batch=supported[start:start+32]
-                for row,value in read_field_batch(engine, native.value, ref.rawcode, batch):
+            from war3_services.panel_read import try_read
+            batches = [supported[start:start+32] for start in range(0,len(supported),32)]
+            grouped = try_read(engine, refs, tuple(map(field_descriptors, batches)),
+                               strict_selection=False, panel=False)
+            if grouped is None:
+                native,ref=engine.bind_unit_refs(refs,strict_selection=False)[0]
+            else:
+                (native,ref), = grouped['bindings']
+            for index,batch in enumerate(batches):
+                values = (read_field_batch(engine, native.value, ref.rawcode, batch) if grouped is None
+                          else zip(batch, grouped['fields'][index][native.value]['fields'], strict=True))
+                for row,value in values:
                     actual=value['value']
                     if isinstance(actual,float) and not math.isfinite(actual):
                         row.update(value=None,writable=False,note='游戏返回非有限实数，未开放写入')
@@ -342,7 +354,7 @@ class UnitFieldsService:
                 registry,_,_=session.prepare(memory);session.resolve(memory,registry,ref)
             bindings=engine.bind_unit_refs((ref,),strict_selection=False)
             if bindings[0][0].value!=native or bindings[0][1]!=ref:raise RuntimeError('单位身份已变化，请重新读取')
-            from war3_unit_field_hero_int_protocol import enabled_for,FIELD_IDS
+            from war3_protocols.unit_field_hero_int import enabled_for,FIELD_IDS
             if enabled_for(session.profile) and int.from_bytes(row['code'].encode(),'big') in FIELD_IDS:
                 result=engine.unit_field_hero_int(((int.from_bytes(row['code'].encode(),'big'),1,0,bits),),1,native,ref.rawcode)
                 actual_rows=result.get('rows',())

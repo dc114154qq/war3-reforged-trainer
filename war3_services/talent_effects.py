@@ -364,7 +364,7 @@ def _write(host, snapshot, group, steps, guard, trace):
         # 24371. Only the validated scalar leaf of the engine-owned private
         # cache is changed. No strings, shared nodes or allocations are edited.
         engine = host._engine_instance_24268()
-        from war3_game_session import session_scope
+        from war3_adapter.session import session_scope
         with bound_target(host,snapshot) as (read_memory,registry,candidate,profile):
             instance,primary,private,definition = _active(host,snapshot,group)
             if not private or private == primary or instance.handle != original_instance.handle:

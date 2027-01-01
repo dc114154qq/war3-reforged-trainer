@@ -38,13 +38,13 @@ _OPERATION_GROUPS = (
     (('set_hotkey_capture', 'set_hotkey_binding', 'restore_default_hotkeys'), '设置全局快捷键', 'Set global hotkeys'),
     (('refresh_resources', 'set_resource', 'add_resource', 'add_resource_lock'), '处理玩家资源', 'Process player resources'),
     (('gold_mines', 'gold_mine'), '处理金矿', 'Process gold mines'),
-    (('read_selected_unit', 'read_all_selected_units', 'read_selection_candidate', 'read_native_selection', 'refresh_unit_candidates', 'selection', 'unit_bindings'), '读取选中单位', 'Read selected units'),
-    (('write_selected_unit', 'write_unit_field', 'hero', 'hero_attributes', 'unit_stats'), '修改所选单位', 'Edit selected unit'),
+    (('read_selected_unit', 'read_all_selected_units', 'read_selection_candidate', 'read_native_selection', 'refresh_unit_candidates', 'selection', 'unit_bindings', 'panel_read', 'inspect_fields'), '读取选中单位', 'Read selected units'),
+    (('write_selected_unit', 'write_unit_field', 'hero', 'hero_attributes', 'unit_stats', 'batch_write'), '修改所选单位', 'Edit selected unit'),
     (('add_unit_field_lock', 'apply_locks_once', 'remove_lock', 'background_guard'), '处理数值锁定', 'Process value locks'),
     (('read_ability_fields', 'ability_definition'), '读取技能字段', 'Read ability fields'),
     (('write_ability_field',), '修改技能字段', 'Edit ability field'),
     (('ability_field',), '处理技能字段', 'Process ability fields'),
-    (('ability',), '处理单位技能', 'Process unit abilities'),
+    (('ability','hidden_skills'), '处理单位技能', 'Process unit abilities'),
     (('read_item_fields', 'read_item_effect_fields'), '读取物品字段', 'Read item fields'),
     (('write_item_field', 'write_item_effect_field'), '修改物品字段', 'Edit item field'),
     (('item_field', 'item_effect'), '处理物品字段', 'Process item fields'),
@@ -72,11 +72,11 @@ _OPERATION_GROUPS = (
     (('six_artifacts', 'apply_artifact_plan'), '一键添加神器', 'Add artifact items'),
     (('execute_elephant_action', 'prewarm_elephant'), '执行大象功能', 'Run Elephant action'),
     (('clone', 'clone_bound', 'clone_state'), '复制单位', 'Duplicate units'),
-    (('direct_cast', 'world_cast', 'world_effect', 'effect', 'ashen_verdict'), '施放全屏技能或效果', 'Cast map-wide ability or effect'),
+    (('direct_cast', 'world_cast', 'world_effect', 'effect', 'effect_group', 'ashen_verdict'), '施放全屏技能或效果', 'Cast map-wide ability or effect'),
     (('item', 'item_catalog', 'item_safety'), '处理物品', 'Process items'),
     (('stat_details', 'attack_speed'), '处理单位属性', 'Process unit stats'),
     (('unit_action', 'spawn', 'bulk'), '执行单位操作', 'Run unit action'),
-    (('position', 'position_target', 'mouse', 'screen_mouse'), '读取坐标或移动单位', 'Read coordinates or move units'),
+    (('position', 'position_target', 'instant_move', 'mouse', 'screen_mouse'), '读取坐标或移动单位', 'Read coordinates or move units'),
     (('world', 'game_speed', 'camera', 'map_bounds', 'map_flags', 'terrain'), '处理地图或游戏状态', 'Process map or game state'),
     (('choose_definition_file', 'choose_definition_files', 'choose_definition_folder'), '打开文件选择窗口', 'Open file picker'),
     (('set_ui_language', 'save_map_script_options', 'set_hotkey_parameter', 'set_elephant_parameter'), '保存修改器设置', 'Save trainer settings'),
@@ -507,7 +507,7 @@ def _describe_error(exc, language='zh', *, operation=''):
     if artifact_error is not None:
         return dict(category='artifact_plan',operation=operation,reason=artifact_error.message(language),
                     reason_confirmed=True,recovery='',business_error=None)
-    from war3_object_tables import DefinitionError
+    from war3_maps.object_tables import DefinitionError
     definition_error=next((entry for entry in chain if isinstance(entry,DefinitionError)),None)
     if definition_error is not None:
         from war3_ui_i18n import translate_ui_text

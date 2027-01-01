@@ -315,7 +315,7 @@ class WebStateViewPort:
         self._values["item_field_show_unsupported"] = ObservableVar(True)
 
         # 3.0 Extensions
-        from war3_3_extension_catalog import OFFICIAL_BACKPACKS
+        from war3_adapter.extension_catalog import OFFICIAL_BACKPACKS
         self._values["official_backpack_by_label"] = {
             f"{hero_name} ({rawcode})": rawcode for rawcode, (hero_name, _) in OFFICIAL_BACKPACKS.items()
         }

@@ -13,6 +13,8 @@
 #define UNIT_ACTION_QUERY_PAUSED 12u
 #define UNIT_ACTION_ADD_SKILL_POINTS 13u
 #define UNIT_ACTION_QUERY_POSITION 14u
+#define UNIT_ACTION_TOGGLE_PAUSED 15u
+__declspec(dllexport) const uint32_t unit_pause_toggle_abi[3]={0x242680A8u,216u,1432u};
 
 typedef struct UnitActionRow {
     uint64_t unit;
@@ -63,7 +65,7 @@ __declspec(dllexport) uint64_t BridgeUnitActionQuery(void) {
     uint64_t count;
     float x, y, sx, sy, sz;
     if (!w || w->expected_tls != g_dispatch->tls_value || w->action < UNIT_ACTION_SET_INVULNERABLE ||
-    w->action > UNIT_ACTION_QUERY_POSITION ||
+    w->action > UNIT_ACTION_TOGGLE_PAUSED ||
         ((w->action == UNIT_ACTION_ADD_SKILL_POINTS && (w->value < 1 || w->value > 1000000)) ||
          (w->action != UNIT_ACTION_ADD_SKILL_POINTS && w->value > 1))) {
         if (w) w->error = 60;
@@ -83,6 +85,7 @@ __declspec(dllexport) uint64_t BridgeUnitActionQuery(void) {
     if (w->action == UNIT_ACTION_TAKE_CONTROL && (!w->set_owner || !w->get_owner)) w->error = 70;
     if (w->action == UNIT_ACTION_ADD_SKILL_POINTS && !w->modify_skill_points) w->error = 77;
     if (w->action == UNIT_ACTION_QUERY_POSITION && (!w->get_x || !w->get_y)) w->error = 79;
+    if (w->action == UNIT_ACTION_TOGGLE_PAUSED && (!w->is_paused || !w->pause_unit)) w->error = 63;
     if (w->error) return 0;
     count = BridgeSelect();
     if (!count || w->selection.error || !w->selection.destroyed || count != w->selection.count) {
@@ -111,9 +114,11 @@ __declspec(dllexport) uint64_t BridgeUnitActionQuery(void) {
                 if (after != w->value) { w->error = 73; return count; }
                 if (before != after) ++w->changed;
             } else after = before;
-        } else if (w->action == UNIT_ACTION_SET_PAUSED || w->action == UNIT_ACTION_QUERY_PAUSED) {
+        } else if (w->action == UNIT_ACTION_SET_PAUSED || w->action == UNIT_ACTION_QUERY_PAUSED ||
+                   w->action == UNIT_ACTION_TOGGLE_PAUSED) {
             before = w->is_paused(unit) ? 1u : 0u;
-            if (w->action == UNIT_ACTION_SET_PAUSED) {
+            if (w->action == UNIT_ACTION_TOGGLE_PAUSED && !i) w->value = !before;
+            if (w->action != UNIT_ACTION_QUERY_PAUSED) {
                 w->pause_unit(unit, w->value);
                 after = w->is_paused(unit) ? 1u : 0u;
                 if (after != w->value) { w->error = 74; return count; }

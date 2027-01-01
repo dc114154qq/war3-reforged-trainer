@@ -439,7 +439,7 @@ def main(argv: Iterable[str] | None=None, *, launch_gui=None) -> int:
             return 1
     if args.import_game_profile or args.inspect_game_profile:
         import json
-        from war3_game_profile import import_profile, load_profile, installed_profile_directory
+        from war3_adapter.profile import import_profile, load_profile, installed_profile_directory
         if args.import_game_profile:
             target = import_profile(args.import_game_profile, installed_profile_directory())
             print('适配包已导入，下次连接游戏时重新识别：' + str(target))

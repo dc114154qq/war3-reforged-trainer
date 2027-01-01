@@ -4,7 +4,7 @@ import argparse,base64,hashlib,json,sys,zlib
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from tools.generate_forsaken_equipment_catalog import slk
 from tools.generate_war3_id_descriptions import clean_text,values_from
-from war3_map_objects import profile,plain_text
+from war3_maps.objects import profile,plain_text
 
 def generate(source,destination,audit):
     native={r['upgradeid']:r for r in slk(source/'zhCN/UpgradeData.slk')}

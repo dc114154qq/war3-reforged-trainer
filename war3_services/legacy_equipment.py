@@ -9,9 +9,9 @@ from secrets import choice
 import struct
 
 from war3_map_catalog_reference import reference
-from war3_map_objects import decode_text, object_records, plain_text, profile, resolve_string, strings
-from war3_mpq import Archive, unknown_member_name
-from war3_object_tables import DefinitionError, _tokens, _value, map_data_mode, parse_slk, validate_game_slk
+from war3_maps.objects import decode_text, object_records, plain_text, profile, resolve_string, strings
+from war3_maps.mpq import Archive, unknown_member_name
+from war3_maps.object_tables import DefinitionError, _tokens, _value, map_data_mode, parse_slk, validate_game_slk
 
 BACKPACK_ONLY = 'backpack_only'
 WITH_LEGACY_EQUIPMENT = 'legacy_equipment'

@@ -8,7 +8,7 @@ def toggle_scaled_speed(trainer,factor=2):
     engine=trainer._engine_instance_24268()
     session=engine.session
     with session.lock:
-        from war3_capabilities import CapabilitySet
+        from war3_adapter.capabilities import CapabilitySet
         CapabilitySet(session.profile).require('speed_clock')
         session.require_write()
         clock=session.resources.get('speed_clock')

@@ -1,11 +1,12 @@
-from war3_game_profile import current_profile
+from war3_adapter.profile import current_profile
 """Standalone Windows loader-backed 24268 bridge transport. No analysis-script dependency."""
 import ctypes as c
 import hashlib,json,os,struct,time,traceback,uuid
 from pathlib import Path
+from functools import lru_cache
 import pefile
 from war3_remote_exports import RemoteExportResolver,ApiSetNamespace,RemoteExportError
-from war3_hero_protocol import ABI,validate_work
+from war3_protocols.hero import ABI,validate_work
 P,U,Z=c.c_void_p,c.c_ulong,c.c_size_t
 k=c.WinDLL('kernel32',use_last_error=True)
 u=c.WinDLL('user32',use_last_error=True)
@@ -350,6 +351,20 @@ def diagnose_mapped_loader(handle,entry,path,load,error,ldr_load,free_library, *
 
 
 
+@lru_cache(maxsize=2)
+def bridge_metadata(contents):
+    """Reuse only the local file's parsed metadata, keyed by its exact bytes."""
+    pe = pefile.PE(data=contents, fast_load=True)
+    pe.parse_data_directories(directories=[
+        pefile.DIRECTORY_ENTRY[name] for name in (
+            'IMAGE_DIRECTORY_ENTRY_EXPORT', 'IMAGE_DIRECTORY_ENTRY_IMPORT',
+            'IMAGE_DIRECTORY_ENTRY_DELAY_IMPORT',
+        )
+    ])
+    exports = {symbol.name: symbol.address for symbol in pe.DIRECTORY_ENTRY_EXPORT.symbols}
+    return pe, exports, hashlib.sha256(contents).hexdigest()
+
+
 def _dispatch_once(pid,hwnd,tid,image,tls_index,work_payload,kind="hero",attempt=1,delivery_mode=None,hook_api='user32'):
     from war3_operations import prepare_operation
     expected_abi,marker_name,query_name=prepare_operation(kind,work_payload)
@@ -369,7 +384,7 @@ def _dispatch_once(pid,hwnd,tid,image,tls_index,work_payload,kind="hero",attempt
     hook_name = 'WH_GETMESSAGE' if delivery_mode in ('posted','thread_posted') else 'WH_CALLWNDPROC'
     if hook_api not in ('user32','win32u'):
         raise ValueError('Unsupported hook installer')
-    pe=pefile.PE(str(image));exports={s.name:s.address for s in pe.DIRECTORY_ENTRY_EXPORT.symbols}
+    pe, exports, image_digest = bridge_metadata(image.read_bytes())
     if hook_api=='win32u':
         native_marker=exports.get(b'bridge_native_hook_abi')
         if native_marker is None or pe.get_data(native_marker,12)!=struct.pack('<3I',0x24268049,216,6):
@@ -400,7 +415,7 @@ def _dispatch_once(pid,hwnd,tid,image,tls_index,work_payload,kind="hero",attempt
                             if delivery_mode == 'posted'
                             else 'target_LoadLibraryW+WH_CALLWNDPROC+SendMessageTimeout'),
             'image':str(image),
-            'image_sha256':hashlib.sha256(image.read_bytes()).hexdigest(),
+            'image_sha256':image_digest,
             'calls_game_handlers':True,'query_mode':query_mode,'delivery_mode':delivery_mode,
             'image_route':'target_loadlibrary','route_attempt':attempt}
     report['hook_install_api']='NtUserSetWindowsHookEx' if hook_api=='win32u' else 'SetWindowsHookExW'
@@ -417,7 +432,7 @@ def _dispatch_once(pid,hwnd,tid,image,tls_index,work_payload,kind="hero",attempt
         handle=p['open_process'](0x43a,False,pid)
         if not handle:raise c.WinError(c.get_last_error())
         memory=type('Memory',(),{'handle':handle,'pid':pid})()
-        from war3_game_session import verify_opened_process
+        from war3_adapter.session import verify_opened_process
         verify_opened_process(memory)
         stage='prepare_system_apis'
         hook_export=('win32u','NtUserSetWindowsHookEx') if hook_api=='win32u' else ('user32','SetWindowsHookExW')

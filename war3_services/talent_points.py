@@ -1,8 +1,8 @@
 """Grant one canonical controller point without creating a map-defined item."""
-from war3_game_session import UnitRef,NativeHandle,session_scope
+from war3_adapter.session import UnitRef,NativeHandle,session_scope
 from war3_external_backend import ExternalMemoryBackend
 from war3_services.operation_trace import BackpackTrace
-from war3_3_extension_catalog import TALENT_CONTROLLERS
+from war3_adapter.extension_catalog import TALENT_CONTROLLERS
 
 class TalentPointTrace(BackpackTrace):
     prefix='talent-point';event_name='talent_point_phase'

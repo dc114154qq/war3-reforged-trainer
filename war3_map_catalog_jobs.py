@@ -14,12 +14,14 @@ class CatalogReadNotice(RuntimeError):
 class MapCatalogJobs:
     def __init__(self,launch,on_error):
         self.launch,self.on_error=launch,on_error
+        self._page_filter=None
         self.lock=threading.RLock();self.job=None;self.result=None;self.search_index={};self.cancel_event=threading.Event()
 
     def start(self,source):
         with self.lock:
             if self.job and self.job['status'] in ('running','cancelling'):raise ValueError('正在读取地图目录，请先停止或等待完成。')
             identity=uuid.uuid4().hex;cancel=threading.Event();self.cancel_event=cancel;self.result=None;self.search_index={}
+            self._page_filter=None
             self.job=dict(jobId=identity,status='running',stage='queued',source=str(source),scope='',file='',index=0,total=0,
                 started=time.monotonic(),ended=None,error='',counts={},scopes=[],warnings=[],rowCount=0)
         def progress(stage,data):
@@ -72,8 +74,18 @@ class MapCatalogJobs:
 
     def search(self,identity,kind='',query='',scope='',change_type='',offset=0,limit=100):
         if not isinstance(offset,int) or offset<0 or not isinstance(limit,int) or not 1<=limit<=200:raise ValueError('目录分页参数无效。')
-        with self.lock:result=self._result(identity);search_index=self.search_index
-        matches=list(filter_rows(result,kind,query,scope,change_type,search_index))
+        key=(identity,kind,query,scope,change_type)
+        with self.lock:
+            result=self._result(identity)
+            search_index=self.search_index
+            cached=self._page_filter
+        if cached is not None and cached[0]==key:
+            matches=cached[1]
+        else:
+            matches=tuple(filter_rows(result,kind,query,scope,change_type,search_index))
+            with self.lock:
+                if self.result is result:
+                    self._page_filter=(key,matches)
         rows=[{k:v for k,v in row.items() if k!='changes'} for row in matches[offset:offset+limit]]
         return dict(success=True,jobId=identity,rows=rows,matchCount=len(matches),totalCount=len(result['rows']),offset=offset)
 

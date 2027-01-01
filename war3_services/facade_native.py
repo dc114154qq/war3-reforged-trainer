@@ -80,7 +80,7 @@ class NativeFacade:
     ) -> UnitMemoryField:
         if field.key == 'attack2_interval':
             from war3_services.unit_fields import write_secondary_cooldown
-            from war3_unit_field_protocol import value_bits
+            from war3_protocols.unit_field import value_bits
             source, native = self._stat_target_24268(candidate)
             if (native, source.unit_type_id) != field.native_component_identity:
                 raise RuntimeError('攻击2目标已变化，请重新读取')
@@ -92,7 +92,7 @@ class NativeFacade:
         if field.key in ('attack1_acquire_range','attack1_range','attack2_range'):
             from war3_services.unit_fields import set_weapon_range
             return set_weapon_range(self,candidate,field,value)
-        from war3_unit_stats_protocol import (
+        from war3_protocols.unit_stats import (
             ACTION_SET_ARMOR, ACTION_SET_DEFENSE_TYPE, ACTION_SET_INTELLIGENCE,
         )
         action = {
@@ -177,7 +177,7 @@ class NativeFacade:
 
 
     def _stat_target_24268(self, candidate: UnitCandidate | None = None) -> tuple:
-        from war3_game_session import GameSession, NativeHandle, UnitRef
+        from war3_adapter.session import GameSession, NativeHandle, UnitRef
 
         engine = self._engine_instance_24268()
         session = getattr(engine, 'session', None)
@@ -464,7 +464,7 @@ class NativeFacade:
 
     def _capture_unit_refs_24268(self, candidates=None) -> tuple:
         """Capture classic identities once; Native binding is a separate query."""
-        from war3_game_session import ObjectAddress, session_scope
+        from war3_adapter.session import ObjectAddress, session_scope
 
         engine = self._engine_instance_24268()
         session = engine.session
@@ -488,7 +488,7 @@ class NativeFacade:
 
 
     def _capture_clone_sources_24268(self) -> tuple:
-        from war3_clone_bound_protocol import validate_expected_sources
+        from war3_protocols.clone_bound import validate_expected_sources
 
         engine = self._engine_instance_24268()
         with engine.session.lock:

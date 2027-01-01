@@ -209,8 +209,7 @@ static int BridgeApplyAura(AbilityWork *w, uint64_t unit, BridgeAbilityWitness *
     witness->activation |= 64u;
     return 0;
 }
-static uint64_t BridgeAbilityQueryBody(void) {
-    AbilityWork *w=(AbilityWork *)g_dispatch->work;
+static uint64_t BridgeAbilityQueryBody(AbilityWork *w, const SelectionWork *selected) {
     uint64_t count,unit;
     uint32_t i;
     if (!w) return 0;
@@ -228,7 +227,7 @@ static uint64_t BridgeAbilityQueryBody(void) {
         !w->add || !w->remove || !w->set_level || !w->get_level || !w->get_ability || !w->ability_id || !w->ability_index) {
         w->error=20;return 0;
     }
-    count=BridgeSelect();
+    count=selected ? CopyReadSelection(&w->selection,selected) : BridgeSelect();
     if (w->selection.error || !w->selection.destroyed || count!=w->selection.count || !count) {w->error=21;return count;}
     if(w->target_unit){
         uint32_t matches=0;
@@ -369,6 +368,6 @@ __declspec(dllexport) uint64_t BridgeAbilityQuery(void) {
     AbilityWork*w=(AbilityWork*)g_dispatch->work;
     BridgeNativeJournal*previous=bridge_native_journal;
     bridge_native_journal=w?&w->journal:0;
-    __try {return BridgeAbilityQueryBody();}
+    __try {return BridgeAbilityQueryBody(w,NULL);}
     __finally {bridge_native_journal=previous;}
 }

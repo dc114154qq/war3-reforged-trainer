@@ -59,7 +59,7 @@ class _SilentTrace:
 
 @contextmanager
 def _trace(host,operation,target,name):
-    from war3_game_session import GameSession
+    from war3_adapter.session import GameSession
     if not isinstance(getattr(host,'_game_session',None),GameSession):
         yield _SilentTrace();return
     from war3_backend import Win10ReadLogger
@@ -161,7 +161,7 @@ class _TargetChanged(RuntimeError):pass
 
 class _Guard:
     def __init__(self,host,snapshot):
-        from war3_game_session import GameSession,ObjectAddress
+        from war3_adapter.session import GameSession,ObjectAddress
         self.host=host;self.target=int(snapshot['target_unit'])
         session=getattr(host,'_game_session',None)
         self.session=session if isinstance(session,GameSession) else None
@@ -184,7 +184,7 @@ class _Guard:
 
     def check_identity(self):
         if self.session is not None:
-            from war3_game_session import NativeHandle
+            from war3_adapter.session import NativeHandle
             if self.session.epoch!=self.epoch:raise _TargetChanged('天赋恢复期间地图发生变化，已停止后续天赋操作')
             try:
                 self.session.require_write()
@@ -198,7 +198,7 @@ class _Guard:
 
 def restore_talents(host,saved,completed_equipment):
     """Restore native selections and every additional same-tier effect independently."""
-    from war3_game_session import GameSession,session_scope
+    from war3_adapter.session import GameSession,session_scope
     report=dict(operation='restore',status='not_saved',succeeded=0,already=0,skipped=[],points_granted=0)
     result=completed_equipment
     data=saved.get('talents')

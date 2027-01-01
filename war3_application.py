@@ -11,7 +11,7 @@ from war3_backend import (War3Trainer,Win10ReadLogger,ResourceCache,UnitMemoryFi
     call_with_read_success_sound,format_rawcode,parse_int,parse_float,parse_changed_coordinate,
     selection_confidence_text)
 from war3_metadata import APP_VERSION,PRODUCT_READ_MODE,PRODUCT_EDITION_LABEL
-from war3_3_extension_catalog import EQUIPMENT_SLOT_NAMES,EQUIPMENT_TYPE_NAMES,OFFICIAL_BACKPACKS
+from war3_adapter.extension_catalog import EQUIPMENT_SLOT_NAMES,EQUIPMENT_TYPE_NAMES,OFFICIAL_BACKPACKS
 from war3_3_stats import STAT_DETAIL_SPECS
 from war3_id_catalog import CATALOG_COUNTS,search_id_entries
 from war3_field_labels import (ability_field_name, ability_field_search_text,
@@ -410,10 +410,13 @@ class TrainerApplication:
 
     def refresh_resources(self) -> str:
         t = self.trainer()
-        caches = t.list_resource_caches()
+        if isinstance(t, War3Trainer):
+            caches, local_cache = t.read_resource_groups()
+        else:
+            caches = t.list_resource_caches()
+            local_cache = t.locate_local_player_resource_cache(caches) if caches else None
         if not caches:
             raise RuntimeError('No native player resource groups returned')
-        local_cache = t.locate_local_player_resource_cache(caches)
         local_iid = self.resource_iid(local_cache)
         if not any((self.resource_iid(cache) == local_iid for cache in caches)):
             raise RuntimeError('Local player is missing from native resource groups; refresh again')
@@ -1695,6 +1698,13 @@ class TrainerApplication:
 
     def elephant_toggle_unit_pause(self) -> str:
         t = self.elephant_trainer()
+        if isinstance(t, War3Trainer) and getattr(t, '_game_session', None) is not None:
+            engine = t._engine_instance_24268()
+            if engine.supports_pause_toggle():
+                from war3_protocols.unit_action import ACTION_TOGGLE_PAUSED
+                result = t.unit_action_batch_24268(ACTION_TOGGLE_PAUSED)
+                paused = bool(result['value'])
+                return f'已{('暂停' if paused else '恢复')} {result["count"]} 个单位'
         if getattr(t, '_native_selection_unavailable', False):
             paused = not t.is_selected_unit_paused()
             changed = t.set_selected_unit_paused(paused)

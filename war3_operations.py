@@ -22,43 +22,55 @@ class OperationSpec:
 
 
 OPERATIONS = {
-    'production_template': OperationSpec('production_template', 'war3_production_template_protocol',
+    'inspect_fields': OperationSpec('inspect_fields', 'war3_protocols.inspect_fields',
+        b'inspect_abi', b'BridgeInspectQuery', False, True),
+    'hidden_skills': OperationSpec('hidden_skills', 'war3_protocols.hidden_skills',
+        b'hidden_skills_abi', b'BridgeHiddenSkillsQuery', False, True),
+    'effect_group': OperationSpec('effect_group', 'war3_protocols.effect_group',
+        b'effect_group_abi', b'BridgeEffectGroupQuery', False, True),
+    'batch_write': OperationSpec('batch_write', 'war3_protocols.batch_write',
+        b'batch_write_abi', b'BridgeBatchWriteQuery', False, True),
+    'panel_read': OperationSpec('panel_read', 'war3_protocols.panel_read',
+        b'panel_read_abi', b'BridgePanelReadQuery', False, True),
+    'instant_move': OperationSpec('instant_move', 'war3_protocols.instant_move',
+        b'instant_move_abi', b'BridgeInstantMoveQuery', False, True),
+    'production_template': OperationSpec('production_template', 'war3_protocols.production_template',
         b'production_template_abi', b'BridgeProductionTemplateQuery', False, True),
-    'ashen_verdict': OperationSpec('ashen_verdict', 'war3_ashen_verdict_protocol',
+    'ashen_verdict': OperationSpec('ashen_verdict', 'war3_protocols.ashen_verdict',
         b'ashen_verdict_abi', b'BridgeAshenVerdictQuery', False, True),
-    'ability_definition': OperationSpec('ability_definition','war3_ability_definition_protocol',b'ability_definition_abi',b'BridgeAbilityDefinitionQuery'),
-    'unit_field': OperationSpec('unit_field','war3_unit_field_protocol',b'unit_field_abi',b'BridgeUnitFieldQuery',False,True),
-    'unit_field_hero_int': OperationSpec('unit_field_hero_int','war3_unit_field_hero_int_protocol',b'unit_field_hero_int_abi',b'BridgeUnitFieldHeroIntQuery',False,True),
-    'clone_state': OperationSpec('clone_state','war3_clone_state_protocol',b'clone_state_abi',b'BridgeCloneStateQuery',False,True),
-    "gold_mine": OperationSpec("gold_mine", "war3_gold_mine_protocol", b"gold_mine_abi", b"BridgeGoldMineQuery", False, True),
-    "item_effect": OperationSpec("item_effect", "war3_item_effect_protocol", b"item_effect_abi", b"BridgeItemEffectQuery", False, True),
-    "item_ability": OperationSpec("item_ability", "war3_item_ability_protocol",
+    'ability_definition': OperationSpec('ability_definition','war3_protocols.ability_definition',b'ability_definition_abi',b'BridgeAbilityDefinitionQuery'),
+    'unit_field': OperationSpec('unit_field','war3_protocols.unit_field',b'unit_field_abi',b'BridgeUnitFieldQuery',False,True),
+    'unit_field_hero_int': OperationSpec('unit_field_hero_int','war3_protocols.unit_field_hero_int',b'unit_field_hero_int_abi',b'BridgeUnitFieldHeroIntQuery',False,True),
+    'clone_state': OperationSpec('clone_state','war3_protocols.clone_state',b'clone_state_abi',b'BridgeCloneStateQuery',False,True),
+    "gold_mine": OperationSpec("gold_mine", "war3_protocols.gold_mine", b"gold_mine_abi", b"BridgeGoldMineQuery", False, True),
+    "item_effect": OperationSpec("item_effect", "war3_protocols.item_effect", b"item_effect_abi", b"BridgeItemEffectQuery", False, True),
+    "item_ability": OperationSpec("item_ability", "war3_protocols.item_ability",
         b"item_ability_abi", b"BridgeItemAbilityQuery", False, True),
-    "item_safety": OperationSpec("item_safety", "war3_item_safety_protocol",
+    "item_safety": OperationSpec("item_safety", "war3_protocols.item_safety",
         b"item_safety_abi", b"BridgeItemSafetyQuery", False, True),
-    "equipment_effect": OperationSpec("equipment_effect", "war3_equipment_effect_protocol",
+    "equipment_effect": OperationSpec("equipment_effect", "war3_protocols.equipment_effect",
         b"equipment_effect_abi", b"BridgeEquipmentEffectQuery", False, True),
     "legacy_equipment_probe": OperationSpec("legacy_equipment_probe",
-        "war3_legacy_equipment_probe_protocol", b"extension_batch_abi",
+        "war3_protocols.legacy_equipment_probe", b"extension_batch_abi",
         b"BridgeExtensionQuery", True, False),
-    "game_speed": OperationSpec("game_speed", "war3_game_speed_protocol",
+    "game_speed": OperationSpec("game_speed", "war3_protocols.game_speed",
         b"game_speed_abi", b"BridgeGameSpeedQuery", False, True),
-    "direct_cast": OperationSpec("direct_cast", "war3_direct_cast_protocol",
+    "direct_cast": OperationSpec("direct_cast", "war3_protocols.direct_cast",
         b"direct_cast_abi", b"BridgeDirectCastQuery", False, False),
     "talent_icon_control": OperationSpec(
         "talent_icon_control",
-        "war3_talent_icon_control_protocol",
+        "war3_protocols.talent_icon_control",
         b"talent_icon_control_abi",
         b"BridgeTalentIconControl",
         False,
         False,
     ),
     "hero": OperationSpec(
-        "hero", "war3_hero_protocol", b"bridge_abi", b"BridgeHeroQuery", False, True
+        "hero", "war3_protocols.hero", b"bridge_abi", b"BridgeHeroQuery", False, True
     ),
     "hero_attributes": OperationSpec(
         "hero_attributes",
-        "war3_hero_attributes_protocol",
+        "war3_protocols.hero_attributes",
         b"hero_attributes_batch_abi",
         b"BridgeHeroAttributesQuery",
         False,
@@ -66,7 +78,7 @@ OPERATIONS = {
     ),
     "attack_speed": OperationSpec(
         "attack_speed",
-        "war3_attack_speed_protocol",
+        "war3_protocols.attack_speed",
         b"attack_speed_batch_abi",
         b"BridgeAttackSpeedQuery",
         False,
@@ -74,7 +86,7 @@ OPERATIONS = {
     ),
     "unit_stats": OperationSpec(
         "unit_stats",
-        "war3_unit_stats_protocol",
+        "war3_protocols.unit_stats",
         b"unit_stats_batch_abi",
         b"BridgeUnitStatsQuery",
         False,
@@ -82,7 +94,7 @@ OPERATIONS = {
     ),
     "talent_order": OperationSpec(
         "talent_order",
-        "war3_talent_order_protocol",
+        "war3_protocols.talent_order",
         b"talent_order_abi",
         b"BridgeTalentOrderQuery",
         False,
@@ -90,7 +102,7 @@ OPERATIONS = {
     ),
     "talent_probe": OperationSpec(
         "talent_probe",
-        "war3_talent_probe_protocol",
+        "war3_protocols.talent_probe",
         b"talent_probe_abi",
         b"BridgeTalentProbeQuery",
         True,
@@ -98,7 +110,7 @@ OPERATIONS = {
     ),
     "stat_details": OperationSpec(
         "stat_details",
-        "war3_stat_details_protocol",
+        "war3_protocols.stat_details",
         b"stat_details_batch_abi",
         b"BridgeStatDetailsQuery",
         False,
@@ -106,7 +118,7 @@ OPERATIONS = {
     ),
     "ability": OperationSpec(
         "ability",
-        "war3_ability_protocol",
+        "war3_protocols.ability",
         b"ability_batch_abi",
         b"BridgeAbilityQuery",
         False,
@@ -114,7 +126,7 @@ OPERATIONS = {
     ),
     "ability_field": OperationSpec(
         "ability_field",
-        "war3_ability_field_protocol",
+        "war3_protocols.ability_field",
         b"ability_field_batch_abi",
         b"BridgeAbilityFieldQuery",
         False,
@@ -122,7 +134,7 @@ OPERATIONS = {
     ),
     "item": OperationSpec(
         "item",
-        "war3_item_protocol",
+        "war3_protocols.item",
         b"item_batch_abi",
         b"BridgeItemQuery",
         False,
@@ -130,7 +142,7 @@ OPERATIONS = {
     ),
     "item_catalog": OperationSpec(
         "item_catalog",
-        "war3_item_catalog_protocol",
+        "war3_protocols.item_catalog",
         b"item_catalog_batch_abi",
         b"BridgeItemCatalogQuery",
         False,
@@ -138,7 +150,7 @@ OPERATIONS = {
     ),
     "item_field": OperationSpec(
         "item_field",
-        "war3_item_field_protocol",
+        "war3_protocols.item_field",
         b"item_field_batch_abi",
         b"BridgeItemFieldQuery",
         False,
@@ -146,7 +158,7 @@ OPERATIONS = {
     ),
     "clone": OperationSpec(
         "clone",
-        "war3_clone_protocol",
+        "war3_protocols.clone",
         b"clone_batch_abi",
         b"BridgeCloneQuery",
         False,
@@ -154,23 +166,23 @@ OPERATIONS = {
     ),
     "unit_action": OperationSpec(
         "unit_action",
-        "war3_unit_action_protocol",
+        "war3_protocols.unit_action",
         b"unit_action_batch_abi",
         b"BridgeUnitActionQuery",
         False,
         False,
     ),
     "clone_bound": OperationSpec(
-        "clone_bound", "war3_clone_bound_protocol",
+        "clone_bound", "war3_protocols.clone_bound",
         b"clone_bound_abi", b"BridgeCloneBoundQuery", False, False,
     ),
     "unit_bindings": OperationSpec(
-        "unit_bindings", "war3_unit_bindings_protocol",
+        "unit_bindings", "war3_protocols.unit_bindings",
         b"unit_bindings_abi", b"BridgeUnitBindingsQuery", False, True,
     ),
     "world": OperationSpec(
         "world",
-        "war3_world_protocol",
+        "war3_protocols.world",
         b"world_batch_abi",
         b"BridgeWorldQuery",
         False,
@@ -178,7 +190,7 @@ OPERATIONS = {
     ),
     "bulk": OperationSpec(
         "bulk",
-        "war3_bulk_protocol",
+        "war3_protocols.bulk",
         b"bulk_batch_abi",
         b"BridgeBulkQuery",
         False,
@@ -186,7 +198,7 @@ OPERATIONS = {
     ),
     "effect": OperationSpec(
         "effect",
-        "war3_effect_protocol",
+        "war3_protocols.effect",
         b"effect_batch_abi",
         b"BridgeEffectQuery",
         False,
@@ -194,7 +206,7 @@ OPERATIONS = {
     ),
     "world_effect": OperationSpec(
         "world_effect",
-        "war3_world_effect_protocol",
+        "war3_protocols.world_effect",
         b"world_effect_batch_abi",
         b"BridgeWorldEffectQuery",
         False,
@@ -202,7 +214,7 @@ OPERATIONS = {
     ),
     "world_cast": OperationSpec(
         "world_cast",
-        "war3_world_cast_protocol",
+        "war3_protocols.world_cast",
         b"world_cast_abi",
         b"BridgeWorldCastQuery",
         False,
@@ -210,7 +222,7 @@ OPERATIONS = {
     ),
     "spawn": OperationSpec(
         "spawn",
-        "war3_spawn_protocol",
+        "war3_protocols.spawn",
         b"spawn_batch_abi",
         b"BridgeSpawnQuery",
         False,
@@ -218,7 +230,7 @@ OPERATIONS = {
     ),
     "mouse": OperationSpec(
         "mouse",
-        "war3_mouse_protocol",
+        "war3_protocols.mouse",
         b"mouse_batch_abi",
         b"BridgeMouseQuery",
         False,
@@ -226,7 +238,7 @@ OPERATIONS = {
     ),
     "screen_mouse": OperationSpec(
         "screen_mouse",
-        "war3_screen_protocol",
+        "war3_protocols.screen",
         b"screen_mouse_batch_abi",
         b"BridgeScreenMouseQuery",
         False,
@@ -234,7 +246,7 @@ OPERATIONS = {
     ),
     "camera": OperationSpec(
         "camera",
-        "war3_camera_protocol",
+        "war3_protocols.camera",
         b"camera_batch_abi",
         b"BridgeCameraQuery",
         False,
@@ -242,7 +254,7 @@ OPERATIONS = {
     ),
     "position": OperationSpec(
         "position",
-        "war3_position_protocol",
+        "war3_protocols.position",
         b"position_batch_abi",
         b"BridgePositionQuery",
         False,
@@ -250,7 +262,7 @@ OPERATIONS = {
     ),
     "position_target": OperationSpec(
         "position_target",
-        "war3_position_target_protocol",
+        "war3_protocols.position_target",
         b"position_batch_abi",
         b"BridgePositionQuery",
         False,
@@ -258,7 +270,7 @@ OPERATIONS = {
     ),
     "terrain": OperationSpec(
         "terrain",
-        "war3_terrain_protocol",
+        "war3_protocols.terrain",
         b"terrain_batch_abi",
         b"BridgeTerrainQuery",
         False,
@@ -266,7 +278,7 @@ OPERATIONS = {
     ),
     "equipment": OperationSpec(
         "equipment",
-        "war3_equipment_protocol",
+        "war3_protocols.equipment",
         b"equipment_batch_abi",
         b"BridgeEquipmentQuery",
         False,
@@ -290,7 +302,7 @@ OPERATIONS = {
     ),
     "extension": OperationSpec(
         "extension",
-        "war3_extension_protocol",
+        "war3_protocols.extension",
         b"extension_batch_abi",
         b"BridgeExtensionQuery",
         False,
@@ -298,7 +310,7 @@ OPERATIONS = {
     ),
     "map_bounds": OperationSpec(
         "map_bounds",
-        "war3_map_bounds_protocol",
+        "war3_protocols.map_bounds",
         b"map_bounds_batch_abi",
         b"BridgeMapBoundsQuery",
         False,
@@ -334,9 +346,11 @@ def prepare_operation(kind, payload):
 
 def is_read_query(kind, request):
     """Classify only fixed production queries, never trust a caller's label."""
+    if kind == 'instant_move':
+        return request.get('preview') is True
     if kind == 'production_template':
         return request.get('action') in (1, 2, 3)
-    if kind in ('camera','terrain','map_bounds','mouse','screen_mouse','unit_bindings','ability_definition'):
+    if kind in ('camera','terrain','map_bounds','mouse','screen_mouse','unit_bindings','panel_read','inspect_fields','ability_definition'):
         return True
     if kind=='hero':return request.get('target')==0
     if kind=='hero_attributes':return request.get('target') is None

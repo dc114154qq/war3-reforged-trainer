@@ -3,11 +3,11 @@ from dataclasses import dataclass
 from math import isfinite
 from uuid import uuid4
 from types import MappingProxyType
-from war3_game_session import ObjectAddress,FullHandle,session_scope
+from war3_adapter.session import ObjectAddress,FullHandle,session_scope
 from war3_ability_fields import ability_fields_for_effect_class
 from war3_contracts import AbilityFieldValue
-from war3_item_effect_protocol import SIGNATURES,build_work,decode_work,descriptor
-from war3_selection_protocol import SIGNATURES as SELECTION
+from war3_protocols.item_effect import SIGNATURES,build_work,decode_work,descriptor
+from war3_protocols.selection import SIGNATURES as SELECTION
 
 AREAS={'classic':0,'bag':1,'equipment':2}
 PROTECTED={'AIni','AEqu','ASpc','AInx','AInv','ASde','ATal'}
@@ -101,7 +101,7 @@ def read(host,area='classic',slot=0,level=1):
     if not 1<=level<=1000:raise ValueError('字段等级应在1到1000之间')
     source=capture(host,area,slot)
     metadata=query(host,source,level);abilities=tuple(MappingProxyType(dict(a)) for a in metadata['abilities']);rows=[]
-    from war3_3_extension_catalog import TALENT_CONTROLLERS
+    from war3_adapter.extension_catalog import TALENT_CONTROLLERS
     protected=PROTECTED|set(TALENT_CONTROLLERS)
     for ability in abilities:
         code=ability['rawcode'].to_bytes(4,'big').decode('ascii','replace')
@@ -110,9 +110,30 @@ def read(host,area='classic',slot=0,level=1):
             rows.append((ability,None,'背包、装备或天赋控制组件：仅列出，不编辑其内部字段'))
             continue
         specs=tuple(sorted(ability_fields_for_effect_class(effect),key=lambda s:not bool(s.use_specific)))
-        levels=query(host,source,1,(descriptor(int.from_bytes(b'alev','big'),'integer','field'),),ability)['before'][0]
-        supported=[s for s in specs if s.runtime_supported and (s.scope!='level' or 1<=level<=levels)]
+        # Global fields are independent of the requested rank. Read them with
+        # the level count, then issue only the remaining, valid level queries.
+        level_spec=descriptor(int.from_bytes(b'alev','big'),'integer','field')
+        header=[level_spec]
+        for s in specs:
+            if s.runtime_supported and s.scope=='field':
+                spec=descriptor(s.field_id,s.value_kind,s.scope)
+                if spec not in header and len(header)<32:
+                    header.append(spec)
+        first=query(host,source,1,tuple(header),ability)['before']
+        global_bits=dict(zip(header,first,strict=True))
+        levels=global_bits[level_spec]
+        supported=[]
         values={}
+        for s in specs:
+            if not s.runtime_supported or (s.scope=='level' and not 1<=level<=levels):
+                continue
+            spec=descriptor(s.field_id,s.value_kind,s.scope)
+            if spec not in global_bits:
+                supported.append(s)
+                continue
+            value=host._decode_ability_field_value(s,global_bits[spec])
+            if isinstance(value,float) and not isfinite(value):value=None
+            values[(s.rawcode,s.value_kind,s.scope)]=value
         for start in range(0,len(supported),32):
             batch=supported[start:start+32]
             result=query(host,source,level,tuple(descriptor(s.field_id,s.value_kind,s.scope) for s in batch),ability)

@@ -3,7 +3,7 @@ from pathlib import Path
 from copy import deepcopy
 import threading
 from war3_definition_jobs import DefinitionJobs
-from war3_script_features import ScriptOptions
+from war3_maps.script_features import ScriptOptions
 from war3_services.map_script_patch import prepare_map_script
 
 

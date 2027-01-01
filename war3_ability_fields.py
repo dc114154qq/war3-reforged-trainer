@@ -8,6 +8,7 @@ Sources:
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 
 
 @dataclass(frozen=True)
@@ -804,6 +805,7 @@ if len(ABILITY_FIELD_BY_KEY) != len(ABILITY_FIELD_CATALOG):
     raise RuntimeError("ability field catalogue contains duplicate runtime keys")
 
 
+@lru_cache(maxsize=512)
 def ability_fields_for_effect_class(effect_class: str) -> tuple[AbilityFieldSpec, ...]:
     effect_class = effect_class.strip()
     return tuple(

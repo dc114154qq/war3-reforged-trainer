@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pefile
 import war3_engine_transport as transport
-from war3_game_session import process_creation, SessionError, OperationEvidence
+from war3_adapter.session import process_creation, SessionError, OperationEvidence
 
 MAGIC=0x57435331
 WORK_SIZE=88
